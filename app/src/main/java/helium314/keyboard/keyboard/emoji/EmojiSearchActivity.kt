@@ -377,9 +377,9 @@ class EmojiSearchActivity : ComponentActivity() {
         firstKey = null
         pressedKey = null
         // Droneboard: token search over emoji names, aliases, tags and keywords of the active
-        // and secondary locales (plus English fallback). The document index is built once off
-        // the main thread and cached; the old prefix fallback covers the first keystrokes
-        // while it loads.
+        // and secondary locales (plus English fallback). Index loading and matching run off
+        // the main thread (index built once and cached; input is debounced). The old prefix
+        // fallback is used when the new search returns no matches.
         val locales = (listOf(RichInputMethodManager.getInstance().currentSubtype.locale) +
             Settings.getValues().mSecondaryLocales + java.util.Locale.ENGLISH).distinctBy { it.language }
         val localeKey = locales.joinToString(",") { it.language }
@@ -389,7 +389,8 @@ class EmojiSearchActivity : ComponentActivity() {
                     cachedDocuments = CachedDocuments(localeKey, it)
                 }
             }
-        val found = searchEngine.search(documents, text).ifEmpty {
+        val matches = withContext(Dispatchers.Default) { searchEngine.search(documents, text) }
+        val found = matches.ifEmpty {
             dictionaryFacilitator!!.getSuggestions(text.splitOnWhitespace()).filter { it.isEmoji }.map { it.word }
         }
         found.distinctBy { getEmojiDefaultVersion(it) }.forEach {

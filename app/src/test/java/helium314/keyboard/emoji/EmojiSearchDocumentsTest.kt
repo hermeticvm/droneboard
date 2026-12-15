@@ -6,6 +6,7 @@ import helium314.keyboard.keyboard.emoji.EmojiSearchDocuments
 import helium314.keyboard.keyboard.emoji.EmojiSearchEngine
 import kotlin.test.Test
 import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.RobolectricTestRunner
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -40,5 +41,37 @@ class EmojiSearchDocumentsTest {
         assertEquals(listOf("🎂"), EmojiSearchEngine().search(documents, "birthday cake"))
         // tag-only token still finds the emoji
         assertEquals(listOf("🎂"), EmojiSearchEngine().search(documents, "celebration"))
+    }
+
+    @Test fun dictionaryEntryWithEmojiWordAddsNames() {
+        val byEmoji = LinkedHashMap<String, EmojiSearchDocuments.MutableDocument>()
+        fun doc(emoji: String) = byEmoji.getOrPut(emoji) { EmojiSearchDocuments.MutableDocument(emoji) }
+        EmojiSearchDocuments.addDictionaryEntry("🚀", listOf("rocket", "launch"), ::doc)
+        assertEquals(listOf("rocket", "launch"), byEmoji.getValue("🚀").names.toList())
+        assertTrue("rocket" !in byEmoji) // no document keyed by a plain word
+    }
+
+    @Test fun dictionaryEntryWithKeywordWordAddsKeyword() {
+        val byEmoji = LinkedHashMap<String, EmojiSearchDocuments.MutableDocument>()
+        fun doc(emoji: String) = byEmoji.getOrPut(emoji) { EmojiSearchDocuments.MutableDocument(emoji) }
+        EmojiSearchDocuments.addDictionaryEntry("launch", listOf("🚀"), ::doc)
+        assertTrue("launch" in byEmoji.getValue("🚀").keywords)
+    }
+
+    @Test fun dictionaryEntryIgnoresNonEmojiTargets() {
+        val byEmoji = LinkedHashMap<String, EmojiSearchDocuments.MutableDocument>()
+        fun doc(emoji: String) = byEmoji.getOrPut(emoji) { EmojiSearchDocuments.MutableDocument(emoji) }
+        EmojiSearchDocuments.addDictionaryEntry("launch", listOf("🚀", "rocket"), ::doc)
+        assertEquals(setOf("🚀"), byEmoji.keys)
+        assertTrue("rocket" !in byEmoji.getValue("🚀").keywords)
+    }
+
+    @Test fun bundledGemojiAssetLoads() {
+        val context = RuntimeEnvironment.getApplication()
+        val byEmoji = LinkedHashMap<String, EmojiSearchDocuments.MutableDocument>()
+        fun doc(emoji: String) = byEmoji.getOrPut(emoji) { EmojiSearchDocuments.MutableDocument(emoji) }
+        EmojiSearchDocuments.loadGemoji(context, ::doc)
+        assertTrue(byEmoji.isNotEmpty())
+        assertTrue("rocket" in byEmoji.getValue("🚀").names)
     }
 }

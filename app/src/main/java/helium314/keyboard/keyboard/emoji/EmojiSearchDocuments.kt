@@ -66,6 +66,27 @@ object EmojiSearchDocuments {
         fun toDocument() = EmojiSearchDocument(emoji, names.toList(), aliases.toList(), tags.toList(), keywords.toList())
     }
 
+    /**
+     * One binary dictionary entry: if [word] is an emoji, its targets are this emoji's names;
+     * otherwise every emoji target gets [word] as a keyword. Never keys a document by a
+     * plain word.
+     */
+    internal fun addDictionaryEntry(
+        word: String,
+        targetWords: List<String>,
+        document: (String) -> MutableDocument,
+    ) {
+        if (word.isEmpty() || targetWords.isEmpty()) return
+        if (isEmoji(word)) {
+            // emoji -> its name(s), e.g. 🚀 -> "rocket"
+            val doc = document(word)
+            targetWords.forEach { doc.names += it }
+        } else {
+            // keyword -> emojis, e.g. "launch" -> 🚀
+            targetWords.forEach { if (isEmoji(it)) document(it).keywords += word }
+        }
+    }
+
     private fun loadDictionary(file: File, locale: Locale, document: (String) -> MutableDocument) {
         val dict = BinaryDictionary(file.absolutePath, 0, file.length(), false, locale, Dictionary.TYPE_EMOJI, false)
         try {
@@ -74,18 +95,7 @@ object EmojiSearchDocuments {
             do {
                 val result = dict.getNextWordProperty(token)
                 val property = result.mWordProperty
-                val word = property.mWord
-                val targets = property.mShortcutTargets.orEmpty()
-                if (word.isNotEmpty() && targets.isNotEmpty()) {
-                    if (isEmoji(word)) {
-                        // emoji -> its name(s), e.g. 🚀 -> "rocket"
-                        val doc = document(word)
-                        targets.forEach { doc.names += it.mWord }
-                    } else {
-                        // keyword -> emojis, e.g. "launch" -> 🚀
-                        targets.forEach { if (isEmoji(it.mWord)) document(it.mWord).keywords += word }
-                    }
-                }
+                addDictionaryEntry(property.mWord, property.mShortcutTargets.orEmpty().map { it.mWord }, document)
                 token = result.mNextToken
             } while (token != 0)
         } catch (e: Exception) {

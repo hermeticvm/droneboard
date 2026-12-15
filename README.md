@@ -82,7 +82,8 @@ Droneboard is built with AI assistance, and AI-assisted contributions are welcom
 - The Bluetooth and LE Audio recording comes from [Third Ear](https://github.com/jooray/third-ear) ([website](https://cypherpunk.today/third-ear/), [Zapstore](https://zapstore.dev/apps/app.thirdear)) by the same author, relicensed under GPL-3.0 for Droneboard.
 - The word lists come from [FineWeb-2](https://huggingface.co/datasets/HuggingFaceFW/fineweb-2) (ODC-By), and for Czech also from [Wikipedia](https://huggingface.co/datasets/wikimedia/wikipedia) (CC BY-SA), filtered through Hunspell dictionaries.
 - The emoji dictionaries come from [aosp-dictionaries](https://codeberg.org/Helium314/aosp-dictionaries). They are built from Unicode CLDR annotations (Unicode License v3) and Signal's emoji search data (AGPL-3.0).
+- Emoji search metadata (aliases and tags) comes from [github/gemoji](https://github.com/github/gemoji) (MIT), bundled as `assets/emoji/gemoji.json`.
 
 ## License
 
-GPL-3.0, see [LICENSE](LICENSE). Some files are under Apache-2.0 or CC-BY-SA-4.0, as their headers say (`LICENSE-Apache-2.0`, `LICENSE-CC-BY-SA-4.0`). Third-party model weights keep their own licenses.
+GPL-3.0, see [LICENSE](LICENSE). Some files are under Apache-2.0 or CC-BY-SA-4.0, as their headers say (`LICENSE-Apache-2.0`, `LICENSE-CC-BY-SA-4.0`). The gemoji data is MIT, see `LICENSE-gemoji`. Third-party model weights keep their own licenses.

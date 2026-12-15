@@ -389,7 +389,7 @@ class EmojiSearchActivity : ComponentActivity() {
                     cachedDocuments = CachedDocuments(localeKey, it)
                 }
             }
-        val matches = withContext(Dispatchers.Default) { searchEngine.search(documents, text) }
+        val matches = withContext(Dispatchers.Default) { searchEngine.search(documents, text, recentEmojis = RecentEmojis.get()) }
         val found = matches.ifEmpty {
             dictionaryFacilitator!!.getSuggestions(text.splitOnWhitespace()).filter { it.isEmoji }.map { it.word }
         }

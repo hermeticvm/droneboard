@@ -136,4 +136,28 @@ class EmojiSearchEngineTest {
         assertEquals(40, engine.search(many, "smile").size)
         assertEquals(5, engine.search(many, "smile", limit = 5).size)
     }
+
+    @Test fun recencyOnlyTieBreaksEqualResults() {
+        val recent = EmojiSearchDocument(emoji = "💗", keywords = listOf("hearty")) // prefix match
+        val exact = heart // exact token match, not recent
+        // exact non-recent still beats prefix recent
+        assertEquals(listOf("❤️", "💗"), engine.search(listOf(recent, exact), "heart", recentEmojis = listOf("💗")))
+    }
+
+    @Test fun equalScoreRecentEmojiWinsTie() {
+        val a = EmojiSearchDocument(emoji = "A", names = listOf("smile"))
+        val b = EmojiSearchDocument(emoji = "B", names = listOf("smile"))
+        assertEquals(listOf("B", "A"), engine.search(listOf(a, b), "smile", recentEmojis = listOf("B")))
+        // base-emoji comparison: a skin-tone variant matches the base entry in recents
+        assertEquals(listOf("B", "A"), engine.search(listOf(a, b), "smile", recentEmojis = listOf("B🏽")))
+        // without recents the original (stable) order is kept
+        assertEquals(listOf("A", "B"), engine.search(listOf(a, b), "smile"))
+    }
+
+    @Test fun nonMatchingRecentEmojisAreNotReturned() {
+        val result = engine.search(documents, "heart", recentEmojis = listOf("🚀", "😊"))
+        assertEquals(listOf("❤️"), result)
+        // recents never add results, even when nothing matches in the query
+        assertTrue(engine.search(documents, "heart", recentEmojis = listOf("🚀")).none { it == "🚀" })
+    }
 }

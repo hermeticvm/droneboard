@@ -40,6 +40,9 @@ data class EmojiSearchDocument(
  * 5. mid-word substring
  * 6. typo, edit distance <= 1, only when nothing better matched that token
  *
+ * [recentEmojis] (display forms; compared as base emojis so skin-tone/variation variants
+ * match the same entry) only tie-break equal results; it never adds non-matching emojis.
+ *
  * Ties prefer earlier fields (names/aliases over tags/keywords) and shorter matching
  * fields. Results are deterministic, deduplicated by base emoji (ignoring variation
  * selectors and skin-tone modifiers), and limited (default 40).
@@ -48,11 +51,13 @@ class EmojiSearchEngine(private val defaultLimit: Int = 40) {
 
     private class FieldMatch(val score: Double, val rank: Int, val fieldLength: Int, val fieldCount: Int)
 
-    private class ScoredResult(val emoji: String, val baseEmoji: String, val score: Double, val rank: Int, val minLength: Int, val minFieldCount: Int)
+    private class ScoredResult(val emoji: String, val baseEmoji: String, val score: Double, val rank: Int, val minLength: Int, val minFieldCount: Int, val isRecent: Boolean)
 
-    fun search(documents: List<EmojiSearchDocument>, query: String, limit: Int = defaultLimit): List<String> {
+    fun search(documents: List<EmojiSearchDocument>, query: String, limit: Int = defaultLimit,
+               recentEmojis: List<String> = emptyList()): List<String> {
         val terms = normalize(query).split(' ').filter { it.isNotEmpty() }
         if (terms.isEmpty() || limit <= 0) return emptyList()
+        val recentBases = HashSet<String>(recentEmojis.size).apply { recentEmojis.forEach { add(baseEmoji(it)) } }
         val results = ArrayList<ScoredResult>(documents.size)
         for (document in documents) {
             var totalScore = 0.0
@@ -67,9 +72,10 @@ class EmojiSearchEngine(private val defaultLimit: Int = 40) {
                 if (match.fieldLength < minLength) minLength = match.fieldLength
                 if (match.fieldCount < minFieldCount) minFieldCount = match.fieldCount
             }
-            if (matches) results += ScoredResult(document.emoji, baseEmoji(document.emoji), totalScore, worstRank, minLength, minFieldCount)
+            if (matches) results += ScoredResult(document.emoji, baseEmoji(document.emoji), totalScore, worstRank, minLength, minFieldCount, recentBases.contains(baseEmoji(document.emoji)))
         }
-        // stable sort: documents with equal keys keep input order
+        // stable sort: documents with equal keys keep input order; recency is the last
+        // tie-breaker, so match quality (score, rank, field length/count) always wins first
         val seen = HashSet<String>()
         val output = ArrayList<String>(minOf(limit, results.size))
         for (r in results.sortedWith(
@@ -77,6 +83,7 @@ class EmojiSearchEngine(private val defaultLimit: Int = 40) {
                 .thenBy { it.rank }
                 .thenBy { it.minLength }
                 .thenBy { it.minFieldCount }
+                .thenBy { !it.isRecent }
         )) {
             if (output.size >= limit) break
             if (seen.add(r.baseEmoji)) output += r.emoji

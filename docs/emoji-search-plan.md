@@ -1,10 +1,12 @@
 # Emoji search improvement plan
 
-Status: slices 1–4 and Pass 2 (tasks 2A–2C) implemented. Review fixes applied:
-dictionary loader grouping, normalization of document fields, and locale-keyed
-document cache. Pass 2 added: tested dictionary-entry grouping, the bundled
-gemoji asset with MIT license and README credit, and off-main-thread matching.
-Next: Pass 3A (merge emoji variants), then 3B (recent-emoji tie-break).
+Status: slices 1–4, Pass 2 (tasks 2A–2C) and Pass 3 (3A variant merge, 3B
+recent-emoji tie-break) implemented. Review fixes applied: dictionary loader
+grouping, normalization of document fields, and locale-keyed document cache.
+Pass 2 added: tested dictionary-entry grouping, the bundled gemoji asset with
+MIT license and README credit, and off-main-thread matching. Pass 3B added:
+recency of `RecentEmojis` as a final tie-breaker in `EmojiSearchEngine.search`.
+Next: Phase 3 item 3 (search evaluation query set), then Phase 4 (UI).
 
 This plan is written to be executed in small slices by a local coding agent
 such as Qwen4 35B-A3B. Do not implement the whole plan in one pass.

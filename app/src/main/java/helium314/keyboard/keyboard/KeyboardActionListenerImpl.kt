@@ -285,6 +285,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         if (initialSubtype == null) initialSubtype = current
         if (initialSubtype == newSubtype) {
             if ((subtypeSwitchCount > 0 && steps > 0) || (subtypeSwitchCount < 0 && steps < 0)) {
+                keyboardSwitcher.mainKeyboardView?.updateLanguageSwipeProgress(0f)
                 return true
             }
         }

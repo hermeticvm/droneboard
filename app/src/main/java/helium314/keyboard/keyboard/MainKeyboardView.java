@@ -745,6 +745,10 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     public void closing() {
         cancelAllOngoingEvents();
         mPopupKeysKeyboardCache.clear();
+        mLanguageSwipeProgress = 0f;
+        mLanguageSwipePrevious = null;
+        mLanguageSwipeNext = null;
+        mLanguageSwipeSubtype = null;
     }
 
     public void onHideWindow() {
@@ -803,11 +807,11 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
             final boolean hasMultipleEnabledIMEsOrSubtypes) {
         if (subtypeChanged) {
             KeyPreviewView.clearTextCache();
-            mLanguageSwipeProgress = 0f;
-            mLanguageSwipePrevious = null;
-            mLanguageSwipeNext = null;
-            mLanguageSwipeSubtype = null;
         }
+        mLanguageSwipeProgress = 0f;
+        mLanguageSwipePrevious = null;
+        mLanguageSwipeNext = null;
+        mLanguageSwipeSubtype = null;
         mLanguageOnSpacebarFormatType = languageOnSpacebarFormatType;
         mHasMultipleEnabledIMEsOrSubtypes = hasMultipleEnabledIMEsOrSubtypes;
         final ObjectAnimator animator = mLanguageOnSpacebarFadeoutAnimator;
@@ -1005,7 +1009,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         if (clamped == 0f) {
             if (mLanguageSwipeProgress != 0f) {
                 mLanguageSwipeProgress = 0f;
-                invalidateKey(mSpaceKey);
+                if (mSpaceKey != null) invalidateKey(mSpaceKey);
             }
             return;
         }

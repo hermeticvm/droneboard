@@ -174,6 +174,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     // true if a keyswipe gesture is enabled and warranted.
     private boolean mKeySwipeAllowed = false;
     private static boolean sInKeySwipe = false;
+    private boolean mSpaceSwipePreviewActive = false;
 
     // Touchpad mode for cursor control
     private final TouchpadHandler mTouchpadHandler = new TouchpadHandler();
@@ -1051,7 +1052,9 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             if (sv.mSpaceSwipeHorizontal == KeyboardActionListener.SwipeAction.SWITCH_LANGUAGE
                     && !mInVerticalSwipe && Math.abs(dX) > Math.abs(dY) && mCurrentKey != null
                     && mCurrentKey.getWidth() > 0) {
-                sListener.onSpaceSwipeLanguageProgress(dX / (float) mCurrentKey.getWidth());
+                updateSpaceSwipePreview(dX / (float) mCurrentKey.getWidth());
+            } else {
+                updateSpaceSwipePreview(0f);
             }
 
             // Vertical movement
@@ -1089,6 +1092,17 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                 mStartX += steps * sPointerStep;
                 sListener.onMoveDeletePointer(steps);
             }
+        }
+    }
+
+    private void updateSpaceSwipePreview(final float progress) {
+        if (progress == 0f) {
+            if (!mSpaceSwipePreviewActive) return;
+            mSpaceSwipePreviewActive = false;
+            sListener.onSpaceSwipeLanguageProgress(0f);
+        } else {
+            mSpaceSwipePreviewActive = true;
+            sListener.onSpaceSwipeLanguageProgress(progress);
         }
     }
 
@@ -1167,6 +1181,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     private void onUpEventInternal(final int x, final int y, final long eventTime) {
         sTimerProxy.cancelKeyTimersOf(this);
         cancelEnterKeyGuardTimer();
+        updateSpaceSwipePreview(0f);
         final boolean isInDraggingFinger = mIsInDraggingFinger;
         final boolean isInSlidingKeyInput = mIsInSlidingKeyInput;
         resetKeySelectionByDraggingFinger();
@@ -1265,6 +1280,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     public void onLongPressed() {
         sTimerProxy.cancelLongPressTimersOf(this);
         cancelEnterKeyGuardTimer();
+        updateSpaceSwipePreview(0f);
         if (isShowingPopupKeysPanel()) {
             return;
         }
@@ -1321,6 +1337,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     }
 
     private void cancelKeyTracking() {
+        updateSpaceSwipePreview(0f);
         resetKeySelectionByDraggingFinger();
         cancelTrackingForAction();
         setReleasedKeyGraphics(mCurrentKey, true);
@@ -1341,6 +1358,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     private void onCancelEventInternal() {
         sTimerProxy.cancelKeyTimersOf(this);
         cancelEnterKeyGuardTimer();
+        updateSpaceSwipePreview(0f);
         if (mKeySwipeAllowed) {
             mKeySwipeAllowed = false;
             sInKeySwipe = false;

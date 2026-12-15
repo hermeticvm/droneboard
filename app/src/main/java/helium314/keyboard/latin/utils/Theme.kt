@@ -3,7 +3,9 @@ package helium314.keyboard.latin.utils
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -13,7 +15,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import helium314.keyboard.latin.R
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 @Composable
 fun Theme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
@@ -32,14 +35,24 @@ fun Theme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit
             secondary = Color(0xFFB23A2E),
         )
     }
+    val shapes = Shapes(
+        extraSmall = RoundedCornerShape(8.dp),
+        small = RoundedCornerShape(12.dp),
+        medium = RoundedCornerShape(20.dp),
+        large = RoundedCornerShape(28.dp),
+        extraLarge = RoundedCornerShape(36.dp),
+    )
+    val typography = material3.copy(
+        headlineSmall = material3.headlineSmall.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.3).sp),
+        titleLarge = material3.titleLarge.copy(fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold),
+        titleMedium = material3.titleMedium.copy(fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold),
+        titleSmall = material3.titleSmall.copy(fontWeight = FontWeight.Bold),
+        labelLarge = material3.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+    )
     MaterialTheme(
         colorScheme = colorScheme,
-        typography = Typography(
-            titleLarge = material3.titleLarge.copy(fontWeight = FontWeight.Bold),
-            titleMedium = material3.titleMedium.copy(fontWeight = FontWeight.Bold),
-            titleSmall = material3.titleSmall.copy(fontWeight = FontWeight.Bold)
-        ),
-        //shapes = Shapes(),
+        shapes = shapes,
+        typography = typography,
         content = content
     )
 }

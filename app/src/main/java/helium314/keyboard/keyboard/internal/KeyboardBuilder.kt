@@ -74,7 +74,8 @@ open class KeyboardBuilder<KP : KeyboardParams>(protected val mContext: Context,
         LocaleKeyboardInfos.addLocaleKeyTextsToParams(mContext, mParams, sv.mShowMorePopupKeys)
         mParams.mPopupKeyOrder.addAll(sv.mPopupKeyOrder)
         mParams.mPopupEditActions = sv.mPopupEditActions
-        // add label source only if popup key type enabled; keep number hints when secondary characters are hidden
+        // add label source only if popup key type enabled
+        // Droneboard: keep number hints when secondary characters are hidden
         val hintTypes = if (sv.mShowSecondaryCharacters) sv.mPopupKeyHintOrder
             else sv.mPopupKeyHintOrder.filter { it == POPUP_KEYS_NUMBER }
         hintTypes.forEach { if (it in sv.mPopupKeyOrder) mParams.mPopupKeyHintOrder.add(it) }

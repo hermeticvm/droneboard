@@ -104,10 +104,10 @@ object Defaults {
     @JvmField
     val PREF_BOTTOM_ROW_SCALE = Array(4) { DEFAULT_SIZE_SCALE }
     @JvmField
-    // Let the bottom row extend into the system gesture area without extra bottom padding.
+    // Droneboard: let the bottom row extend into the system gesture area without extra bottom padding.
     val PREF_BOTTOM_PADDING_SCALE = Array(4) { 0f }
     @JvmField
-    // Keep a small margin from rounded display edges.
+    // Droneboard: keep a small margin from rounded display edges.
     val PREF_SIDE_PADDING_SCALE = Array(8) { 0.07f }
     @JvmField
     val PREF_KEY_GAP_SCALE = Array(4) { DEFAULT_SIZE_SCALE }

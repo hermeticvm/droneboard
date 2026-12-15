@@ -216,9 +216,14 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         else -> false
     }
 
+    override fun onSpaceSwipeLanguageProgress(progress: Float) {
+        keyboardSwitcher.mainKeyboardView?.updateLanguageSwipeProgress(progress)
+    }
+
     override fun onEndSpaceSwipe() {
         initialSubtype = null
         subtypeSwitchCount = 0
+        keyboardSwitcher.mainKeyboardView?.updateLanguageSwipeProgress(0f)
     }
 
     override fun toggleLayout(layout: LayoutDirective.Utility, autoCapsFlags: Int, recapitalizeMode: RecapitalizeMode?) {
@@ -286,6 +291,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         if (steps > 0) subtypeSwitchCount++ else subtypeSwitchCount--
 
         keyboardSwitcher.switchToSubtype(newSubtype)
+        keyboardSwitcher.mainKeyboardView?.updateLanguageSwipeProgress(0f)
         return true
     }
 

@@ -1048,6 +1048,12 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             mTouchpadHandler.enableTouchpadMove(x, y, sListener);
             if (mInLongPressTrackpad) return; // trackpad owns all movement
 
+            if (sv.mSpaceSwipeHorizontal == KeyboardActionListener.SwipeAction.SWITCH_LANGUAGE
+                    && !mInVerticalSwipe && Math.abs(dX) > Math.abs(dY) && mCurrentKey != null
+                    && mCurrentKey.getWidth() > 0) {
+                sListener.onSpaceSwipeLanguageProgress(dX / (float) mCurrentKey.getWidth());
+            }
+
             // Vertical movement
             int stepsY = dY / sPointerStep;
             if (stepsY != 0 && abs(dX) < abs(dY) && !mInHorizontalSwipe) {

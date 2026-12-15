@@ -789,7 +789,12 @@ class DictionaryFacilitatorImpl : DictionaryFacilitator {
 
     override fun localesAndConfidences(): String? {
         if (dictionaryGroups.size < 2) return null
-        return dictionaryGroups.joinToString(", ") { "${it.locale} ${it.confidence}" }
+        // Droneboard: ties do not determine a preferred language, so leave the normal language label intact.
+        val firstConfidence = dictionaryGroups.first().confidence
+        if (dictionaryGroups.all { it.confidence == firstConfidence }) return null
+        return dictionaryGroups
+            .sortedWith(compareByDescending<DictionaryGroup> { it.confidence }.thenBy { it.locale.language })
+            .joinToString(" · ") { "${it.locale.language.uppercase()} ${it.confidence}" }
     }
 
     override fun getDictionaryStats(context: Context): List<DictionaryStats> =

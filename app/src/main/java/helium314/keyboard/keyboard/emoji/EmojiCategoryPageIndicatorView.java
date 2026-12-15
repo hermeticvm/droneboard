@@ -35,10 +35,12 @@ public final class EmojiCategoryPageIndicatorView extends View {
     }
 
     public void setCategoryPageId(final int size, final int id, final float offset) {
+        if (mCategoryPageSize == size && mCurrentCategoryPageId == id && mOffset == offset) return;
+        final boolean wasVisible = mCategoryPageSize > 1;
         mCategoryPageSize = size;
         mCurrentCategoryPageId = id;
         mOffset = offset;
-        invalidate();
+        if (wasVisible || size > 1) invalidate();
     }
 
     @Override

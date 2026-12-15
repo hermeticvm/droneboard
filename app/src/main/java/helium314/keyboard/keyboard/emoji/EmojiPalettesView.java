@@ -122,6 +122,8 @@ public final class EmojiPalettesView extends FrameLayout
             var view = LayoutInflater.from(parent.getContext()).inflate(R.layout.emoji_category_view, parent, false);
             var viewHolder = new PagerViewHolder(view);
             var emojiRecyclerView = getRecyclerView(view);
+            emojiRecyclerView.setHasFixedSize(true);
+            emojiRecyclerView.setItemAnimator(null);
 
             emojiRecyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
                 @Override
@@ -190,7 +192,8 @@ public final class EmojiPalettesView extends FrameLayout
             final int offset = recyclerView.computeVerticalScrollOffset();
             final int extent = recyclerView.computeVerticalScrollExtent();
             final int range = recyclerView.computeVerticalScrollRange();
-            final float percentage = offset / (float) (range - extent);
+            final int scrollable = range - extent;
+            final float percentage = scrollable > 0 ? offset / (float) scrollable : 0f;
 
             final int currentCategorySize = mEmojiCategory.getCurrentCategoryPageCount();
             final int a = (int) (percentage * currentCategorySize);

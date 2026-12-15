@@ -63,6 +63,7 @@ internal class EmojiCategory(private val context: Context, private val layoutSet
 
     var currentCategoryPageId = 0
         set(value) {
+            if (field == value) return
             field = value
             prefs.edit { putInt(Settings.PREF_LAST_SHOWN_EMOJI_CATEGORY_PAGE_ID, value) }
         }

@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.exclude
@@ -59,7 +61,6 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
@@ -101,6 +102,7 @@ import helium314.keyboard.latin.dictionary.DictionaryCollection
 import helium314.keyboard.latin.dictionary.DictionaryFactory
 import helium314.keyboard.latin.dictionary.DictionaryInfoUtils
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.utils.BackButton
 import helium314.keyboard.latin.utils.CloseIcon
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.ResourceUtils
@@ -185,79 +187,85 @@ class EmojiSearchActivity : ComponentActivity() {
                             heightDp = with(localDensity) { it.size.height.toDp() }
                         }) {
                         val fontFamily = remember { KeyboardTypeface.customFontFamily() }
-                        Row(modifier = Modifier.fillMaxWidth().height(30.dp)) {
-                            IconButton(onClick = { cancel() }) {
-                                Icon(painter = painterResource(R.drawable.ic_arrow_back),
-                                    stringResource(R.string.spoken_description_action_previous),
-                                    tint = Color(colors.get(ColorType.EMOJI_KEY_TEXT)))
-                            }
-                            Text(text = stringResource(R.string.emoji_search_title), fontSize = 18.sp,
-                                fontFamily = fontFamily,
-                                color = Color(colors.get(ColorType.EMOJI_KEY_TEXT)),
-                                modifier = Modifier.fillMaxWidth().align(Alignment.CenterVertically))
-                        }
-                        key(emojiPageKeyboardView) {
-                            AndroidView({ emojiPageKeyboardView }, modifier = Modifier.wrapContentHeight().fillMaxWidth())
-                        }
-                        val focusRequester = remember { FocusRequester() }
                         var text by remember { mutableStateOf(TextFieldValue(searchText, selection = TextRange(searchText.length))) }
-                        val textFieldColors = TextFieldDefaults.colors().copy(
-                            unfocusedContainerColor = Color(colors.get(ColorType.EMOJI_SEARCH_BACKGROUND)),
-                            unfocusedTextColor = Color(colors.get(ColorType.EMOJI_SEARCH_TEXT)),
-                            cursorColor = Color(colors.get(ColorType.EMOJI_SEARCH_TEXT)),
-                            unfocusedLeadingIconColor = Color(colors.get(ColorType.EMOJI_SEARCH_TEXT)),
-                            unfocusedTrailingIconColor = Color(colors.get(ColorType.EMOJI_SEARCH_TEXT)),
-                            unfocusedPlaceholderColor = lerp(Color(colors.get(ColorType.EMOJI_SEARCH_BACKGROUND)),
-                                Color(colors.get(ColorType.EMOJI_SEARCH_TEXT)), 0.5f))
-                        CompositionLocalProvider(
-                            LocalTextSelectionColors provides textFieldColors.textSelectionColors,
-                            LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = fontFamily),
-                        ) {
-                            BasicTextField(
-                                value = text,
-                                modifier = Modifier.fillMaxWidth().heightIn(20.dp, 30.dp).focusRequester(focusRequester),
-                                textStyle = TextStyle(fontFamily = fontFamily, textDirection = TextDirection.Content, color = textFieldColors.unfocusedTextColor),
-                                onValueChange = {
-                                    text = it
-                                    search(it.text)
-                                },
-                                enabled = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done,
-                                    hintLocales = hintLocales,
-                                    platformImeOptions = PlatformImeOptions(encodePrivateImeOptions(PrivateImeOptions(heightPx)))),
-                                keyboardActions = KeyboardActions(onDone = {
-                                    if (Settings.getValues().mAutoCorrectEnabled) pressedKey = firstKey
-                                    finish()
-                                }),
-                                singleLine = true,
-                                cursorBrush = SolidColor(textFieldColors.cursorColor)
+                        val focusRequester = remember { FocusRequester() }
+                        // Search field first, Material3 decorated, sized for touch (>= 48dp).
+                        Row(modifier = Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            BackButton { cancel() }
+                            val textFieldColors = TextFieldDefaults.colors().copy(
+                                unfocusedContainerColor = Color(colors.get(ColorType.EMOJI_SEARCH_BACKGROUND)),
+                                unfocusedTextColor = Color(colors.get(ColorType.EMOJI_SEARCH_TEXT)),
+                                cursorColor = Color(colors.get(ColorType.EMOJI_SEARCH_TEXT)),
+                                unfocusedLeadingIconColor = Color(colors.get(ColorType.EMOJI_SEARCH_TEXT)),
+                                unfocusedTrailingIconColor = Color(colors.get(ColorType.EMOJI_SEARCH_TEXT)),
+                                unfocusedPlaceholderColor = lerp(Color(colors.get(ColorType.EMOJI_SEARCH_BACKGROUND)),
+                                    Color(colors.get(ColorType.EMOJI_SEARCH_TEXT)), 0.5f))
+                            CompositionLocalProvider(
+                                LocalTextSelectionColors provides textFieldColors.textSelectionColors,
+                                LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = fontFamily),
                             ) {
-                                TextFieldDefaults.DecorationBox(
-                                    value = text.text,
-                                    colors = textFieldColors,
-
-                                    /**
-                                     * This is the reason for not using [androidx.compose.material3.TextField],
-                                     * which uses [TextFieldDefaults.contentPaddingWithoutLabel]
-                                     */
-                                    contentPadding = PaddingValues(2.dp),
-                                    visualTransformation = VisualTransformation.None,
-                                    innerTextField = it,
-                                    placeholder = { Text(stringResource(R.string.search_field_placeholder), fontFamily = fontFamily) },
-                                    leadingIcon = { SearchIcon() },
-                                    trailingIcon = {
-                                        IconButton(onClick = {
-                                            text = TextFieldValue()
-                                            search("")
-                                        }) { CloseIcon(cancel) }
+                                BasicTextField(
+                                    value = text,
+                                    modifier = Modifier.weight(1f).focusRequester(focusRequester),
+                                    textStyle = TextStyle(fontFamily = fontFamily, textDirection = TextDirection.Content,
+                                        color = textFieldColors.unfocusedTextColor),
+                                    onValueChange = {
+                                        text = it
+                                        search(it.text)
                                     },
-                                    singleLine = true,
                                     enabled = true,
-                                    interactionSource = MutableInteractionSource(),
-                                )
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done,
+                                        hintLocales = hintLocales,
+                                        platformImeOptions = PlatformImeOptions(encodePrivateImeOptions(PrivateImeOptions(heightPx)))),
+                                    keyboardActions = KeyboardActions(onDone = {
+                                        if (Settings.getValues().mAutoCorrectEnabled) pressedKey = firstKey
+                                        finish()
+                                    }),
+                                    singleLine = true,
+                                    cursorBrush = SolidColor(textFieldColors.cursorColor)
+                                ) {
+                                    TextFieldDefaults.DecorationBox(
+                                        value = text.text,
+                                        colors = textFieldColors,
+
+                                        /**
+                                         * This is the reason for not using [androidx.compose.material3.TextField],
+                                         * which uses [TextFieldDefaults.contentPaddingWithoutLabel]
+                                         */
+                                        contentPadding = PaddingValues(2.dp),
+                                        visualTransformation = VisualTransformation.None,
+                                        innerTextField = it,
+                                        placeholder = { Text(stringResource(R.string.search_field_placeholder), fontFamily = fontFamily) },
+                                        leadingIcon = { SearchIcon() },
+                                        trailingIcon = {
+                                            IconButton(onClick = {
+                                                text = TextFieldValue()
+                                                search("")
+                                            }) { CloseIcon(cancel) }
+                                        },
+                                        singleLine = true,
+                                        enabled = true,
+                                        interactionSource = MutableInteractionSource(),
+                                    )
+                                }
                             }
                         }
                         LaunchedEffect(Unit) { focusRequester.requestFocus() }
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            key(emojiPageKeyboardView) {
+                                AndroidView({ emojiPageKeyboardView }, modifier = Modifier.wrapContentHeight().fillMaxWidth())
+                            }
+                            // Empty state while searching or when nothing matches.
+                            if (text.text.isNotBlank() && firstSearchDone && emojiPageKeyboardView.keyboard?.sortedKeys.isNullOrEmpty())
+                                Text(stringResource(R.string.emoji_search_no_matches),
+                                    fontSize = 14.sp,
+                                    color = Color(colors.get(ColorType.EMOJI_SEARCH_TEXT)),
+                                    modifier = Modifier.align(Alignment.Center).background(
+                                        Color(colors.get(ColorType.MAIN_BACKGROUND)).copy(alpha = 0.9f))
+                                        .padding(horizontal = 12.dp, vertical = 6.dp))
+                        }
                     }
                 }
             }

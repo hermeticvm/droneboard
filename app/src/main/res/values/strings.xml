@@ -998,6 +998,8 @@ New dictionary:
     <string name="emoji_search_title">Search emoji</string>
     <!-- Placeholder text for search field -->
     <string name="search_field_placeholder">Search</string>
+    <!-- Shown in the emoji search panel when the query matches nothing -->
+    <string name="emoji_search_no_matches">No emoji found</string>
     <!-- Button to show later -->
     <string name="ask_later">Ask me later</string>
     <!-- Switch to toggle suggestions when using the spell checker -->

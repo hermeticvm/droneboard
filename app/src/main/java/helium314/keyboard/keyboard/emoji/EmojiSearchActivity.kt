@@ -107,6 +107,14 @@ import helium314.keyboard.latin.utils.ResourceUtils
 import helium314.keyboard.latin.utils.SearchIcon
 import helium314.keyboard.latin.utils.prefs
 import kotlin.properties.Delegates
+import helium314.keyboard.keyboard.emoji.EmojiSearchDocuments
+import helium314.keyboard.keyboard.emoji.EmojiSearchEngine
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import androidx.lifecycle.lifecycleScope
 
 const val TAG = "emoji-search"
 
@@ -125,6 +133,10 @@ class EmojiSearchActivity : ComponentActivity() {
     private var keyHeight by Delegates.notNull<Float>()
     private var firstKey: Key? = null
     private var pressedKey: Key? = null
+    private val searchEngine = EmojiSearchEngine()
+    private data class CachedDocuments(val localeKey: String, val documents: List<EmojiSearchDocument>)
+    @Volatile private var cachedDocuments: CachedDocuments? = null
+    private var searchJob: Job? = null
     private var imeVisible = false
     private var imeClosed = false
 
@@ -335,7 +347,16 @@ class EmojiSearchActivity : ComponentActivity() {
     private fun isAlphaKeyboard() = KeyboardSwitcher.getInstance().keyboardSwitchState !in
         setOf(KeyboardSwitcher.KeyboardSwitchState.EMOJI, KeyboardSwitcher.KeyboardSwitchState.CLIPBOARD)
 
+    /** Debounced entry point: restarts the search job on every keystroke. */
     private fun search(text: String) {
+        searchJob?.cancel()
+        searchJob = lifecycleScope.launch {
+            delay(DEBOUNCE_MS)
+            searchNow(text)
+        }
+    }
+
+    private suspend fun searchNow(text: String) {
         initDictionaryFacilitator(this)
         if (dictionaryFacilitator == null) {
             cancel()
@@ -355,11 +376,20 @@ class EmojiSearchActivity : ComponentActivity() {
         keyboard.removeAllKeys()
         firstKey = null
         pressedKey = null
-        // Droneboard: substring search over emoji keywords and names of all languages with emoji dictionaries,
-        // falling back to the dictionary's own (prefix) suggestions
-        val locales = listOf(RichInputMethodManager.getInstance().currentSubtype.locale) +
-            Settings.getValues().mSecondaryLocales + DictionaryInfoUtils.getLocalesWithEmojiDicts(this)
-        val found = EmojiSearchIndex.search(this, text, locales).ifEmpty {
+        // Droneboard: token search over emoji names, aliases, tags and keywords of the active
+        // and secondary locales (plus English fallback). The document index is built once off
+        // the main thread and cached; the old prefix fallback covers the first keystrokes
+        // while it loads.
+        val locales = (listOf(RichInputMethodManager.getInstance().currentSubtype.locale) +
+            Settings.getValues().mSecondaryLocales + java.util.Locale.ENGLISH).distinctBy { it.language }
+        val localeKey = locales.joinToString(",") { it.language }
+        val documents = cachedDocuments?.takeIf { it.localeKey == localeKey }?.documents
+            ?: withContext(Dispatchers.IO) {
+                EmojiSearchDocuments.documentsFor(this@EmojiSearchActivity, locales).also {
+                    cachedDocuments = CachedDocuments(localeKey, it)
+                }
+            }
+        val found = searchEngine.search(documents, text).ifEmpty {
             dictionaryFacilitator!!.getSuggestions(text.splitOnWhitespace()).filter { it.isEmoji }.map { it.word }
         }
         found.distinctBy { getEmojiDefaultVersion(it) }.forEach {
@@ -395,6 +425,7 @@ class EmojiSearchActivity : ComponentActivity() {
         const val IME_CLOSED_KEY: String = "IME_CLOSED"
         const val EMOJI_KEY: String = "EMOJI"
         private const val PRIVATE_IME_OPTIONS_PREFIX: String = "today.cypherpunk.droneboard.emoji.search"
+        private const val DEBOUNCE_MS = 120L
         private var dictionaryFacilitator: SingleDictionaryFacilitator? = null
         private var searchText: String = ""
 

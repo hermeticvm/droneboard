@@ -143,6 +143,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
 
     private final KeyDetector mKeyDetector;
     private final NonDistinctMultitouchHelper mNonDistinctMultitouchHelper;
+    private boolean mPassThroughNonKeyTouches;
 
     private final TimerHandler mTimerHandler;
     private final int mLanguageOnSpacebarHorizontalMargin;
@@ -308,6 +309,11 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     public void setKeyboardActionListener(final KeyboardActionListener listener) {
         mKeyboardActionListener = listener;
         PointerTracker.setKeyboardActionListener(listener);
+    }
+
+    /** Allows an overlaid keyboard to leave space between its keys interactive underneath. */
+    public void setPassThroughNonKeyTouches(final boolean enabled) {
+        mPassThroughNonKeyTouches = enabled;
     }
 
     // TODO: We should reconsider which coordinate system should be used to represent keyboard event.
@@ -683,6 +689,10 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     public boolean onTouchEvent(final MotionEvent event) {
         if (getKeyboard() == null) {
             return false;
+        }
+        if (mPassThroughNonKeyTouches && event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            final Key key = mKeyDetector.detectHitKey((int) event.getX(), (int) event.getY());
+            if (key == null || key.isSpacer() || !key.isEnabled()) return false;
         }
         if (mNonDistinctMultitouchHelper != null) {
             if (event.getPointerCount() > 1 && mTimerHandler.isInKeyRepeat()) {

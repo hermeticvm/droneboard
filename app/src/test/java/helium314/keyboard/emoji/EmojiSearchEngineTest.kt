@@ -58,6 +58,11 @@ class EmojiSearchEngineTest {
         assertEquals("💔", result[2])
     }
 
+    @Test fun exactNameOrAliasBeatsAnExactKeyword() {
+        val astronaut = EmojiSearchDocument(emoji = "🧑‍🚀", names = listOf("astronaut"), keywords = listOf("rocket"))
+        assertEquals(listOf("🚀", "🧑‍🚀"), engine.search(listOf(astronaut, rocket), "rocket"))
+    }
+
     @Test fun tokensFromDifferentFieldsAreCombined() {
         // "red" is an alias, "heart" a name: both must match the same emoji across fields.
         val crossFieldHeart = EmojiSearchDocument(
@@ -93,9 +98,20 @@ class EmojiSearchEngineTest {
         assertEquals(listOf("😂"), engine.search(listOf(laughing), "laugh"))
     }
 
+    @Test fun shortCodeDoesNotMatchAnUnrelatedLongerQuery() {
+        val flag = EmojiSearchDocument(emoji = "🇶🇦", names = listOf("Qatar"), keywords = listOf("q", "qa"))
+        assertEquals(emptyList(), engine.search(listOf(flag), "qqqvqxjqq"))
+        assertEquals(listOf("🇶🇦"), engine.search(listOf(flag), "qa"))
+    }
+
     @Test fun oneTypoIsAcceptedForLongerTokens() {
         val result = engine.search(documents, "hearrt")
         assertTrue("❤️" in result)
+    }
+
+    @Test fun oneSubstitutionMatchesButTwoDoNot() {
+        assertEquals(listOf("🚀"), engine.search(listOf(rocket), "rocqet"))
+        assertEquals(emptyList(), engine.search(listOf(rocket), "roqvet"))
     }
 
     @Test fun blankQueryReturnsEmpty() {

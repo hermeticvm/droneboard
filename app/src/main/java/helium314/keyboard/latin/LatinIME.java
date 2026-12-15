@@ -35,8 +35,7 @@ import helium314.keyboard.event.HapticEvent;
 import helium314.keyboard.keyboard.KeyboardActionListener;
 import helium314.keyboard.keyboard.KeyboardActionListenerImpl;
 import helium314.keyboard.keyboard.emoji.EmojiPalettesView;
-import helium314.keyboard.keyboard.emoji.EmojiSearchActivity;
-import helium314.keyboard.keyboard.emoji.EmojiSearchActivityKt;
+import helium314.keyboard.keyboard.emoji.EmojiSearchDocuments;
 import helium314.keyboard.keyboard.internal.KeyboardIconsSet;
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode;
 import helium314.keyboard.event.Event;
@@ -632,7 +631,7 @@ public class LatinIME extends InputMethodService implements
                 settingsValues.mUsePersonalizedDicts, true, "", this);
         mKeyboardSwitcher.setThemeNeedsReload(); // necessary for emoji search
         EmojiPalettesView.closeDictionaryFacilitator();
-        EmojiSearchActivity.Companion.closeDictionaryFacilitator();
+        EmojiSearchDocuments.INSTANCE.clear();
     }
 
     // used for debug
@@ -763,6 +762,7 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void onFinishInputView(final boolean finishingInput) {
         StatsUtils.onFinishInputView();
+        mKeyboardSwitcher.dismissEmojiSearch();
         mHandler.onFinishInputView(finishingInput);
         mDictation.onFinishInputView();
         mStatsUtilsManager.onFinishInputView();
@@ -993,7 +993,7 @@ public class LatinIME extends InputMethodService implements
         mainKeyboardView.setKeyPreviewPopupEnabled(currentSettingsValues.mKeyPreviewPopupOn);
         mainKeyboardView.setSlidingKeyInputPreviewEnabled(currentSettingsValues.mSlidingKeyInputPreviewEnabled);
         mainKeyboardView.setGestureHandlingEnabledByUser(
-                currentSettingsValues.mGestureInputEnabled,
+                currentSettingsValues.mGestureInputEnabled && !isEmojiSearch(),
                 currentSettingsValues.mGestureTrailEnabled,
                 currentSettingsValues.mGestureFloatingPreviewTextEnabled);
 
@@ -1014,6 +1014,7 @@ public class LatinIME extends InputMethodService implements
     public void onWindowHidden() {
         super.onWindowHidden();
         Log.i(TAG, "onWindowHidden");
+        mKeyboardSwitcher.dismissEmojiSearch();
         closeMainKeyboard();
         clearNavigationBarColor();
     }
@@ -1681,6 +1682,8 @@ public class LatinIME extends InputMethodService implements
     // Hooks for hardware keyboard
     @Override
     public boolean onKeyDown(final int keyCode, final KeyEvent keyEvent) {
+        if (mKeyboardSwitcher.onEmojiSearchHardwareKey(keyEvent))
+            return true;
         if (mKeyboardActionListener.onKeyDown(keyCode, keyEvent))
             return true;
         return super.onKeyDown(keyCode, keyEvent);
@@ -1688,6 +1691,8 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public boolean onKeyUp(final int keyCode, final KeyEvent keyEvent) {
+        if (mKeyboardSwitcher.onEmojiSearchHardwareKey(keyEvent))
+            return true;
         if (mKeyboardActionListener.onKeyUp(keyCode, keyEvent))
             return true;
         return super.onKeyUp(keyCode, keyEvent);
@@ -1721,24 +1726,8 @@ public class LatinIME extends InputMethodService implements
         }
     }
 
-    public void launchEmojiSearch() {
-        Log.d(EmojiSearchActivityKt.TAG, "before activity launch");
-        // Droneboard: the search activity is not direct boot aware, it can't start before the first unlock
-        if (!helium314.keyboard.latin.utils.DirectBoot.isUnlocked(this)) return;
-        try {
-            startActivity(new Intent().setClass(this, EmojiSearchActivity.class)
-                              .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_MULTIPLE_TASK));
-        } catch (Exception e) {
-            Log.w(TAG, "could not start emoji search", e);
-        }
-    }
-
     public boolean isEmojiSearch() {
-        return getEmojiSearchActivityHeight() > 0;
-    }
-
-    public int getEmojiSearchActivityHeight() {
-        return EmojiSearchActivity.Companion.decodePrivateImeOptions(getCurrentInputEditorInfo()).height();
+        return mKeyboardSwitcher.isEmojiSearchActive();
     }
 
     // slightly modified from Simple Keyboard: https://github.com/rkkr/simple-keyboard/blob/master/app/src/main/java/rkr/simplekeyboard/inputmethod/latin/LatinIME.java

@@ -10,7 +10,6 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_gravity="bottom"
-    android:orientation="vertical"
     android:visibility="gone"
     android:background="@android:color/transparent"
     style="?attr/emojiPalettesViewStyle"
@@ -18,14 +17,18 @@
     <androidx.viewpager2.widget.ViewPager2
         android:id="@+id/emoji_pager"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content" />
+        android:layout_height="match_parent"
+        android:layout_marginBottom="@dimen/config_emoji_category_page_id_height" />
     <helium314.keyboard.keyboard.emoji.EmojiCategoryPageIndicatorView
         android:id="@+id/emoji_category_page_id_view"
         android:layout_width="match_parent"
-        android:layout_height="2dip" />
+        android:layout_height="@dimen/config_emoji_category_page_id_height"
+        android:layout_gravity="bottom" />
     <helium314.keyboard.keyboard.MainKeyboardView
         android:id="@+id/bottom_row_keyboard"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content" />
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:layout_marginBottom="@dimen/config_emoji_category_page_id_height" />
 
 </helium314.keyboard.keyboard.emoji.EmojiPalettesView>

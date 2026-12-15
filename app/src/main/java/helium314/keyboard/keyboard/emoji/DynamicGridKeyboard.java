@@ -129,6 +129,10 @@ final class DynamicGridKeyboard extends Keyboard {
         return row * mVerticalStep;
     }
 
+    int getRowHeight() {
+        return mVerticalStep;
+    }
+
     public int getOccupiedColumnCount() {
         return mColumnsNum - mEmptyColumnIndices.size();
     }

@@ -35,7 +35,7 @@ data class EmojiSearchDocument(
  *
  * 1. exact full field (`heart` == "heart")
  * 2. exact token (word)
- * 3. token prefix in either direction (`laughing` matches `laugh`)
+ * 3. token prefix (`roc` matches `rocket`; `laughing` matches `laugh`, but not a short code)
  * 4. word-start substring
  * 5. mid-word substring
  * 6. typo, edit distance <= 1, only when nothing better matched that token
@@ -49,9 +49,9 @@ data class EmojiSearchDocument(
  */
 class EmojiSearchEngine(private val defaultLimit: Int = 40) {
 
-    private class FieldMatch(val score: Double, val rank: Int, val fieldLength: Int, val fieldCount: Int)
+    private class FieldMatch(val score: Double, val rank: Int, val fieldLength: Int, val fieldCount: Int, val isNameOrAlias: Boolean)
 
-    private class ScoredResult(val emoji: String, val baseEmoji: String, val score: Double, val rank: Int, val minLength: Int, val minFieldCount: Int, val isRecent: Boolean)
+    private class ScoredResult(val emoji: String, val baseEmoji: String, val score: Double, val rank: Int, val otherFieldMatches: Int, val minLength: Int, val minFieldCount: Int, val isRecent: Boolean)
 
     fun search(documents: List<EmojiSearchDocument>, query: String, limit: Int = defaultLimit,
                recentEmojis: List<String> = emptyList()): List<String> {
@@ -62,6 +62,7 @@ class EmojiSearchEngine(private val defaultLimit: Int = 40) {
         for (document in documents) {
             var totalScore = 0.0
             var worstRank = 0
+            var otherFieldMatches = 0
             var minLength = Int.MAX_VALUE
             var minFieldCount = Int.MAX_VALUE
             var matches = true
@@ -69,10 +70,15 @@ class EmojiSearchEngine(private val defaultLimit: Int = 40) {
                 val match = bestMatch(term, document) ?: run { matches = false; break }
                 totalScore += match.score
                 if (match.rank > worstRank) worstRank = match.rank
+                if (!match.isNameOrAlias) otherFieldMatches++
                 if (match.fieldLength < minLength) minLength = match.fieldLength
                 if (match.fieldCount < minFieldCount) minFieldCount = match.fieldCount
             }
-            if (matches) results += ScoredResult(document.emoji, baseEmoji(document.emoji), totalScore, worstRank, minLength, minFieldCount, recentBases.contains(baseEmoji(document.emoji)))
+            if (matches) {
+                val baseEmoji = baseEmoji(document.emoji)
+                results += ScoredResult(document.emoji, baseEmoji, totalScore, worstRank, otherFieldMatches, minLength,
+                    minFieldCount, baseEmoji in recentBases)
+            }
         }
         // stable sort: documents with equal keys keep input order; recency is the last
         // tie-breaker, so match quality (score, rank, field length/count) always wins first
@@ -81,6 +87,7 @@ class EmojiSearchEngine(private val defaultLimit: Int = 40) {
         for (r in results.sortedWith(
             compareByDescending<ScoredResult> { it.score }
                 .thenBy { it.rank }
+                .thenBy { it.otherFieldMatches }
                 .thenBy { it.minLength }
                 .thenBy { it.minFieldCount }
                 .thenBy { !it.isRecent }
@@ -110,6 +117,9 @@ class EmojiSearchEngine(private val defaultLimit: Int = 40) {
         /** Typo matching only for tokens at least this long. */
         private const val MIN_TYPO_LENGTH = 4
 
+        /** A dictionary word must be long enough to act as a stem of a longer query. */
+        private const val MIN_STEM_LENGTH = 3
+
         private val SKIN_TONE_OR_VS = Regex("[🏻-🏿️]")
 
         /** Base emoji, ignoring variation selectors and skin-tone modifiers. */
@@ -134,24 +144,28 @@ class EmojiSearchEngine(private val defaultLimit: Int = 40) {
                 val b = best
                 if (b == null || m.score > b.score) best = m // fields are scanned in preference order
             }
-            for (field in document.fields) {
+            val nameAndAliasCount = document.names.size + document.aliases.size
+            for ((index, field) in document.fields.withIndex()) {
                 if (field.isEmpty()) continue
-                if (field == term) { offer(FieldMatch(SCORE_EXACT_FIELD, RANK_EXACT_FIELD, field.length, field.split(' ').count { it.isNotEmpty() })); continue }
-                var bestInField: FieldMatch? = null
-                fun offerInField(m: FieldMatch) {
-                    val b = bestInField
-                    if (b == null || m.score > b.score ||
-                        (m.score == b.score && (m.fieldLength < b.fieldLength ||
-                            (m.fieldLength == b.fieldLength && m.fieldCount < b.fieldCount)))
-                    ) bestInField = m
+                val isNameOrAlias = index < nameAndAliasCount
+                if (field == term) {
+                    offer(FieldMatch(SCORE_EXACT_FIELD, RANK_EXACT_FIELD, field.length, 1, isNameOrAlias))
+                    continue
                 }
+                var bestInField: FieldMatch? = null
                 val words = field.split(' ').filter { it.isNotEmpty() }
                 val fieldCount = words.size
+                fun offerInField(score: Double, rank: Int, length: Int) {
+                    val b = bestInField
+                    if (b == null || score > b.score || (score == b.score && length < b.fieldLength)) {
+                        bestInField = FieldMatch(score, rank, length, fieldCount, isNameOrAlias)
+                    }
+                }
                 for (word in words) {
                     when {
-                        word == term -> offerInField(FieldMatch(SCORE_EXACT_TOKEN, RANK_EXACT_TOKEN, field.length, fieldCount))
-                        word.startsWith(term) -> offerInField(FieldMatch(SCORE_PREFIX, RANK_PREFIX, word.length, fieldCount))
-                        term.startsWith(word) -> offerInField(FieldMatch(SCORE_PREFIX, RANK_PREFIX, word.length, fieldCount))
+                        word == term -> offerInField(SCORE_EXACT_TOKEN, RANK_EXACT_TOKEN, field.length)
+                        word.startsWith(term) -> offerInField(SCORE_PREFIX, RANK_PREFIX, word.length)
+                        word.length >= MIN_STEM_LENGTH && term.startsWith(word) -> offerInField(SCORE_PREFIX, RANK_PREFIX, word.length)
                     }
                 }
                 if (bestInField == null) {
@@ -159,15 +173,15 @@ class EmojiSearchEngine(private val defaultLimit: Int = 40) {
                     for (word in words) {
                         val pos = word.indexOf(term)
                         when {
-                            pos == 0 -> offerInField(FieldMatch(SCORE_WORD_START, RANK_WORD_START, word.length, fieldCount))
-                            pos > 0 -> offerInField(FieldMatch(SCORE_SUBSTRING, RANK_SUBSTRING, word.length, fieldCount))
+                            pos == 0 -> offerInField(SCORE_WORD_START, RANK_WORD_START, word.length)
+                            pos > 0 -> offerInField(SCORE_SUBSTRING, RANK_SUBSTRING, word.length)
                         }
                     }
                     if (bestInField == null && term.length >= MIN_TYPO_LENGTH) {
                         // typo, only when nothing better matched
                         for (word in words) {
                             if (word.length >= MIN_TYPO_LENGTH && oneEditApart(term, word)) {
-                                offerInField(FieldMatch(SCORE_TYPO, RANK_TYPO, word.length, fieldCount))
+                                offerInField(SCORE_TYPO, RANK_TYPO, word.length)
                                 break
                             }
                         }
@@ -186,9 +200,13 @@ class EmojiSearchEngine(private val defaultLimit: Int = 40) {
             if (a.length >= b.length) { longer = a; shorter = b } else { longer = b; shorter = a }
             if (longer.length - shorter.length > 1) return false
             if (longer.length == shorter.length) {
-                var i = 0
-                while (i < shorter.length && longer[i] == shorter[i]) i++
-                return i == shorter.length - 1
+                var mismatch = false
+                for (i in longer.indices) {
+                    if (longer[i] == shorter[i]) continue
+                    if (mismatch) return false
+                    mismatch = true
+                }
+                return true
             }
             var i = 0
             var j = 0

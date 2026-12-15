@@ -7,6 +7,7 @@ package helium314.keyboard.latin.dictionary
 
 import android.content.Context
 import helium314.keyboard.latin.RichInputMethodManager
+import helium314.keyboard.latin.SingleDictionaryFacilitator
 import helium314.keyboard.latin.common.LocaleUtils
 import helium314.keyboard.latin.common.LocaleUtils.privateUse
 import helium314.keyboard.latin.common.LocaleUtils.withoutPrivateUse
@@ -33,7 +34,8 @@ object DictionaryFactory {
         return DictionaryCollection(Dictionary.TYPE_MAIN, locale, dicts, FloatArray(dicts.size) { 1f })
     }
 
-    fun createEmojiDictionaryCollection(context: Context, locale: Locale, otherLocales: Collection<Locale>): DictionaryCollection? {
+    @JvmStatic
+    fun createEmojiDictionaryFacilitator(context: Context, locale: Locale, otherLocales: Collection<Locale>): SingleDictionaryFacilitator? {
         if (!DirectBoot.isUnlocked(context)) return null // direct boot: emoji dictionaries are in credential-encrypted storage
         val locales = listOf(locale) + otherLocales
         val dicts = locales.mapNotNull { locale ->
@@ -42,7 +44,7 @@ object DictionaryFactory {
                 ?.let { getDictionary(it, locale) }
         }
         return if (dicts.isEmpty()) null
-        else DictionaryCollection(Dictionary.TYPE_EMOJI, locale, dicts, FloatArray(dicts.size) { 1f })
+        else SingleDictionaryFacilitator(DictionaryCollection(Dictionary.TYPE_EMOJI, locale, dicts, FloatArray(dicts.size) { 1f }))
     }
 
     /** Droneboard bundles emoji dictionaries in assets; extract the best match for [locale] on demand. */

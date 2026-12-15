@@ -30,6 +30,7 @@ import helium314.keyboard.keyboard.KeyboardLayoutSet.Companion.KeyboardLayoutSet
 import helium314.keyboard.keyboard.KeyboardTheme.Companion.getKeyboardTheme
 import helium314.keyboard.keyboard.clipboard.ClipboardHistoryView
 import helium314.keyboard.keyboard.emoji.EmojiPalettesView
+import helium314.keyboard.keyboard.emoji.EmojiSearchDocuments
 import helium314.keyboard.keyboard.emoji.EmojiSearchPanel
 import helium314.keyboard.keyboard.emoji.RecentEmojis
 import helium314.keyboard.keyboard.internal.KeyboardState
@@ -718,6 +719,11 @@ class KeyboardSwitcher private constructor() {
             inputView.clipboardStripScrollView.isGone = true
             inputView.emojiTabStrip.isGone = false
             clipboardHistory?.isGone = true
+            val settings = Settings.getValues()
+            EmojiSearchDocuments.prewarm(
+                themeContext,
+                listOf(richImm.currentSubtype.locale) + settings.mSecondaryLocales + java.util.Locale.ENGLISH
+            )
             inputView.emojiPalettesView.startEmojiPalettes(latinIME.currentInputEditorInfo, latinIME.mKeyboardActionListener)
             inputView.emojiPalettesView.isGone = false
         }

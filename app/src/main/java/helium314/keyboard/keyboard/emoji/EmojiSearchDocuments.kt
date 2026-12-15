@@ -12,6 +12,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.Locale
+import java.util.concurrent.Executors
 
 /**
  * Droneboard: builds [EmojiSearchDocument]s for the emoji search engine: one document per emoji,
@@ -32,6 +33,34 @@ object EmojiSearchDocuments {
     const val GEMOJI_LICENSE_URL = "https://github.com/github/gemoji"
 
     private val cache = HashMap<String, List<EmojiSearchDocument>>()
+    private val prewarming = HashSet<String>()
+    private var generation = 0
+    private val prewarmExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "emoji-search-prewarm").apply { isDaemon = true }
+    }
+
+    private fun cacheKey(locales: Collection<Locale>) =
+        locales.distinctBy { it.language }.joinToString(",") { it.language }
+
+    /** Starts loading the search documents off the main thread so opening search does not wait for them. */
+    fun prewarm(context: Context, locales: Collection<Locale>) {
+        val appContext = context.applicationContext
+        val uniqueLocales = locales.distinctBy { it.language }
+        val key = cacheKey(uniqueLocales)
+        val currentGeneration = synchronized(this) {
+            if (cache.containsKey(key) || !prewarming.add(key)) return
+            generation
+        }
+        prewarmExecutor.execute {
+            try {
+                if (synchronized(this) { generation == currentGeneration }) {
+                    documentsFor(appContext, uniqueLocales)
+                }
+            } finally {
+                synchronized(this) { prewarming.remove(key) }
+            }
+        }
+    }
 
     /**
      * Documents for [locales] plus gemoji, cached per locale list. Empty list if the
@@ -39,24 +68,35 @@ object EmojiSearchDocuments {
      */
     @Synchronized
     fun documentsFor(context: Context, locales: Collection<Locale>): List<EmojiSearchDocument> {
-        val key = locales.distinctBy { it.language }.joinToString(",") { it.language }
+        val uniqueLocales = locales.distinctBy { it.language }
+        val key = cacheKey(uniqueLocales)
         cache[key]?.let { return it }
         if (!DirectBoot.isUnlocked(context)) return emptyList()
         val byEmoji = LinkedHashMap<String, MutableDocument>()
         fun document(emoji: String) = documentFor(byEmoji, emoji)
-        for (locale in locales.distinctBy { it.language }) {
+        for (locale in uniqueLocales) {
             val file = DictionaryInfoUtils.getCachedDictForLocaleAndType(locale, Dictionary.TYPE_EMOJI, context)
                 ?: DictionaryFactory.extractBuiltInEmojiDict(context, locale)
             file?.let { loadDictionary(it, locale, ::document) }
         }
         loadGemoji(context, ::document)
-        val documents = byEmoji.values.map { it.toDocument() }
+        val documents = byEmoji.values.map { document ->
+            document.toDocument().also {
+                // Prepare search fields before the first query so typing stays responsive.
+                it.searchFields
+                it.baseEmoji
+            }
+        }
         cache[key] = documents
         Log.i(TAG, "emoji search documents: ${documents.size}")
         return documents
     }
 
-    fun clear() = synchronized(this) { cache.clear() }
+    fun clear() = synchronized(this) {
+        cache.clear()
+        prewarming.clear()
+        generation++
+    }
 
     internal class MutableDocument(var emoji: String) {
         val names = LinkedHashSet<String>()
@@ -120,8 +160,9 @@ object EmojiSearchDocuments {
     }
 
     private fun loadDictionary(file: File, locale: Locale, document: (String) -> MutableDocument) {
-        val dict = BinaryDictionary(file.absolutePath, 0, file.length(), false, locale, Dictionary.TYPE_EMOJI, false)
+        var dict: BinaryDictionary? = null
         try {
+            dict = BinaryDictionary(file.absolutePath, 0, file.length(), false, locale, Dictionary.TYPE_EMOJI, false)
             if (!dict.isValidDictionary) return
             var token = 0
             do {
@@ -130,10 +171,10 @@ object EmojiSearchDocuments {
                 addDictionaryEntry(property.mWord, property.mShortcutTargets.orEmpty().map { it.mWord }, document)
                 token = result.mNextToken
             } while (token != 0)
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             Log.w(TAG, "could not read emoji dictionary $file", e)
         } finally {
-            dict.close()
+            dict?.close()
         }
     }
 
@@ -143,7 +184,11 @@ object EmojiSearchDocuments {
         } catch (e: Exception) {
             return // gemoji data is optional
         }
-        loadGemojiJson(json, document)
+        try {
+            loadGemojiJson(json, document)
+        } catch (e: Exception) {
+            Log.w(TAG, "could not read emoji metadata", e)
+        }
     }
 
     /** Parses gemoji JSON (an array of {emoji, description, aliases, tags}); usable with test fixtures. */

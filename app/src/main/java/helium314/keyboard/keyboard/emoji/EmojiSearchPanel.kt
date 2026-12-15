@@ -49,7 +49,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -69,6 +68,7 @@ internal class EmojiSearchPanel(
         Settings.getValues().mSecondaryLocales + Locale.ENGLISH).distinctBy { it.language }
     private val documents = scope.async(Dispatchers.IO) { EmojiSearchDocuments.documentsFor(context, locales) }
     private var searchJob: Job? = null
+    private val keyCache = HashMap<String, Key>()
     private val query = EditText(context)
     private val noMatches = TextView(context)
     private val gridView = EmojiPageKeyboardView(context, null)
@@ -210,10 +210,14 @@ internal class EmojiSearchPanel(
             render(RecentEmojis.get(), false)
             return
         }
-        render(emptyList(), false)
         searchJob = scope.launch {
-            delay(120)
-            val index = documents.await()
+            val index = try {
+                documents.await()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                return@launch
+            }
             val recent = RecentEmojis.get()
             val matches = withContext(Dispatchers.Default) { engine.search(index, text, recentEmojis = recent) }
             render(matches, true)
@@ -226,12 +230,15 @@ internal class EmojiSearchPanel(
         if (shown.isNotEmpty() || grid.sortedKeys.isNotEmpty()) {
             grid.removeAllKeys()
             shown.forEach { emoji ->
-                val popupSpec = getEmojiPopupSpec(emoji)
-                val params = Key.KeyParams(emoji, emoji.getCode(), if (popupSpec != null) EMOJI_HINT_LABEL else null, popupSpec,
-                    Key.LABEL_FLAGS_FONT_NORMAL, keyParams)
-                params.mAbsoluteWidth = keyWidth
-                params.mAbsoluteHeight = keyHeight
-                grid.addKeyLast(params.createKey())
+                val key = keyCache.getOrPut(emoji) {
+                    val popupSpec = getEmojiPopupSpec(emoji)
+                    val params = Key.KeyParams(emoji, emoji.getCode(), if (popupSpec != null) EMOJI_HINT_LABEL else null, popupSpec,
+                        Key.LABEL_FLAGS_FONT_NORMAL, keyParams)
+                    params.mAbsoluteWidth = keyWidth
+                    params.mAbsoluteHeight = keyHeight
+                    params.createKey()
+                }
+                grid.addKeyLast(key)
             }
             gridView.setKeyboard(grid)
             scrollView.scrollTo(0, 0)

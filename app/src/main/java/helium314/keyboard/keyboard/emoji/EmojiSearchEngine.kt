@@ -19,10 +19,17 @@ data class EmojiSearchDocument(
     val keywords: List<String> = emptyList(),
     val category: String? = null,
 ) {
+    internal class SearchField(val text: String, val words: List<String>)
+
     /** Searchable fields in preference order: names and aliases first, then tags, keywords and category. */
-    internal val fields: List<String> by lazy {
-        (names + aliases + tags + keywords + listOfNotNull(category)).map(EmojiSearchEngine::normalize)
+    internal val searchFields: List<SearchField> by lazy {
+        (names + aliases + tags + keywords + listOfNotNull(category)).map { raw ->
+            val text = EmojiSearchEngine.normalize(raw)
+            SearchField(text, if (text.isEmpty()) emptyList() else text.split(' '))
+        }
     }
+
+    internal val baseEmoji: String by lazy { EmojiSearchEngine.baseEmoji(emoji) }
 }
 
 /**
@@ -55,8 +62,9 @@ class EmojiSearchEngine(private val defaultLimit: Int = 40) {
 
     fun search(documents: List<EmojiSearchDocument>, query: String, limit: Int = defaultLimit,
                recentEmojis: List<String> = emptyList()): List<String> {
-        val terms = normalize(query).split(' ').filter { it.isNotEmpty() }
-        if (terms.isEmpty() || limit <= 0) return emptyList()
+        val normalizedQuery = normalize(query)
+        if (normalizedQuery.isEmpty() || limit <= 0) return emptyList()
+        val terms = normalizedQuery.split(' ')
         val recentBases = HashSet<String>(recentEmojis.size).apply { recentEmojis.forEach { add(baseEmoji(it)) } }
         val results = ArrayList<ScoredResult>(documents.size)
         for (document in documents) {
@@ -75,7 +83,7 @@ class EmojiSearchEngine(private val defaultLimit: Int = 40) {
                 if (match.fieldCount < minFieldCount) minFieldCount = match.fieldCount
             }
             if (matches) {
-                val baseEmoji = baseEmoji(document.emoji)
+                val baseEmoji = document.baseEmoji
                 results += ScoredResult(document.emoji, baseEmoji, totalScore, worstRank, otherFieldMatches, minLength,
                     minFieldCount, baseEmoji in recentBases)
             }
@@ -139,55 +147,72 @@ class EmojiSearchEngine(private val defaultLimit: Int = 40) {
          * (names/aliases first) and shorter matching fields. Null if the term matches nothing.
          */
         private fun bestMatch(term: String, document: EmojiSearchDocument): FieldMatch? {
-            var best: FieldMatch? = null
-            fun offer(m: FieldMatch) {
-                val b = best
-                if (b == null || m.score > b.score) best = m // fields are scanned in preference order
-            }
+            val fields = document.searchFields
+            if (fields.isEmpty()) return null
             val nameAndAliasCount = document.names.size + document.aliases.size
-            for ((index, field) in document.fields.withIndex()) {
-                if (field.isEmpty()) continue
+            var best: FieldMatch? = null
+            for (index in fields.indices) {
+                val field = fields[index]
+                val text = field.text
+                if (text.isEmpty()) continue
                 val isNameOrAlias = index < nameAndAliasCount
-                if (field == term) {
-                    offer(FieldMatch(SCORE_EXACT_FIELD, RANK_EXACT_FIELD, field.length, 1, isNameOrAlias))
-                    continue
-                }
-                var bestInField: FieldMatch? = null
-                val words = field.split(' ').filter { it.isNotEmpty() }
+                val words = field.words
                 val fieldCount = words.size
-                fun offerInField(score: Double, rank: Int, length: Int) {
-                    val b = bestInField
-                    if (b == null || score > b.score || (score == b.score && length < b.fieldLength)) {
-                        bestInField = FieldMatch(score, rank, length, fieldCount, isNameOrAlias)
-                    }
-                }
-                for (word in words) {
-                    when {
-                        word == term -> offerInField(SCORE_EXACT_TOKEN, RANK_EXACT_TOKEN, field.length)
-                        word.startsWith(term) -> offerInField(SCORE_PREFIX, RANK_PREFIX, word.length)
-                        word.length >= MIN_STEM_LENGTH && term.startsWith(word) -> offerInField(SCORE_PREFIX, RANK_PREFIX, word.length)
-                    }
-                }
-                if (bestInField == null) {
-                    // word-start and mid-word substring
+                var score = Double.NEGATIVE_INFINITY
+                var rank = 0
+                var length = 0
+                if (text == term) {
+                    score = SCORE_EXACT_FIELD
+                    rank = RANK_EXACT_FIELD
+                    length = text.length
+                } else {
                     for (word in words) {
-                        val pos = word.indexOf(term)
-                        when {
-                            pos == 0 -> offerInField(SCORE_WORD_START, RANK_WORD_START, word.length)
-                            pos > 0 -> offerInField(SCORE_SUBSTRING, RANK_SUBSTRING, word.length)
+                        if (word == term) {
+                            score = SCORE_EXACT_TOKEN
+                            rank = RANK_EXACT_TOKEN
+                            length = text.length
+                            break
+                        }
+                        if (word.startsWith(term) || (word.length >= MIN_STEM_LENGTH && term.startsWith(word))) {
+                            if (SCORE_PREFIX > score || (SCORE_PREFIX == score && word.length < length)) {
+                                score = SCORE_PREFIX
+                                rank = RANK_PREFIX
+                                length = word.length
+                            }
                         }
                     }
-                    if (bestInField == null && term.length >= MIN_TYPO_LENGTH) {
+                    if (score == Double.NEGATIVE_INFINITY) {
+                        // word-start and mid-word substring
+                        for (word in words) {
+                            val pos = word.indexOf(term)
+                            if (pos < 0) continue
+                            val candidateScore = if (pos == 0) SCORE_WORD_START else SCORE_SUBSTRING
+                            val candidateRank = if (pos == 0) RANK_WORD_START else RANK_SUBSTRING
+                            if (candidateScore > score || (candidateScore == score && word.length < length)) {
+                                score = candidateScore
+                                rank = candidateRank
+                                length = word.length
+                            }
+                        }
+                    }
+                    if (score == Double.NEGATIVE_INFINITY && term.length >= MIN_TYPO_LENGTH) {
                         // typo, only when nothing better matched
                         for (word in words) {
                             if (word.length >= MIN_TYPO_LENGTH && oneEditApart(term, word)) {
-                                offerInField(SCORE_TYPO, RANK_TYPO, word.length)
+                                score = SCORE_TYPO
+                                rank = RANK_TYPO
+                                length = word.length
                                 break
                             }
                         }
                     }
                 }
-                bestInField?.let { offer(it) }
+                if (score != Double.NEGATIVE_INFINITY) {
+                    val current = best
+                    if (current == null || score > current.score) {
+                        best = FieldMatch(score, rank, length, fieldCount, isNameOrAlias)
+                    }
+                }
             }
             return best
         }

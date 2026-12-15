@@ -77,6 +77,7 @@ internal class EmojiSearchPanel(
     private val keyParams: KeyboardParams
     private val keyWidth: Float
     private val keyHeight: Float
+    private var disposed = false
 
     init {
         orientation = VERTICAL
@@ -147,7 +148,12 @@ internal class EmojiSearchPanel(
 
     fun focusQuery() { query.requestFocus() }
 
-    fun dispose() { scope.cancel() }
+    fun dispose() {
+        if (disposed) return
+        disposed = true
+        scope.cancel()
+        gridView.cancelPendingInput()
+    }
 
     fun insertText(text: CharSequence) {
         val (start, end) = selection()
@@ -185,10 +191,12 @@ internal class EmojiSearchPanel(
     }
 
     override fun onPressKey(key: Key) {
+        if (disposed) return
         AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(key.code, this, HapticEvent.KEY_PRESS)
     }
 
     override fun onReleaseKey(key: Key) {
+        if (disposed) return
         val emoji = if (key.code == KeyCode.MULTIPLE_CODE_POINTS) key.getOutputText() else Character.toString(key.code)
         if (emoji != null) onSelect(emoji)
     }
@@ -213,9 +221,11 @@ internal class EmojiSearchPanel(
     }
 
     private fun render(emojis: List<String>, showEmpty: Boolean) {
-        if (emojis.isNotEmpty() || grid.sortedKeys.isNotEmpty()) {
+        val shown = emojis.map(::getEmojiDefaultVersion)
+            .filterNot(SupportedEmojis::isUnsupported).distinct().take(40)
+        if (shown.isNotEmpty() || grid.sortedKeys.isNotEmpty()) {
             grid.removeAllKeys()
-            emojis.map(::getEmojiDefaultVersion).distinct().take(40).forEach { emoji ->
+            shown.forEach { emoji ->
                 val popupSpec = getEmojiPopupSpec(emoji)
                 val params = Key.KeyParams(emoji, emoji.getCode(), if (popupSpec != null) EMOJI_HINT_LABEL else null, popupSpec,
                     Key.LABEL_FLAGS_FONT_NORMAL, keyParams)
@@ -226,8 +236,8 @@ internal class EmojiSearchPanel(
             gridView.setKeyboard(grid)
             scrollView.scrollTo(0, 0)
         }
-        scrollView.isVisible = emojis.isNotEmpty()
-        noMatches.isVisible = showEmpty && emojis.isEmpty()
+        scrollView.isVisible = shown.isNotEmpty()
+        noMatches.isVisible = showEmpty && shown.isEmpty()
     }
 
     private fun selection(): Pair<Int, Int> {

@@ -16,7 +16,7 @@ import java.util.Locale
 /**
  * Droneboard: builds [EmojiSearchDocument]s for the emoji search engine: one document per emoji,
  * grouping all names and keywords from the binary emoji dictionaries of [locales], plus
- * upstream gemoji data (MIT, see [GEMOJI_LICENSE_URL]) if the asset `emoji/gemoji.json`
+ * upstream gemoji data (MIT, see [GEMOJI_LICENSE_URL]) if the asset `emoji_search/gemoji.json`
  * is available.
  *
  * The dictionary side reuses the same iteration as [EmojiSearchIndex.load]: entries where
@@ -26,7 +26,7 @@ object EmojiSearchDocuments {
     private const val TAG = "EmojiSearchDocuments"
 
     /** gemoji JSON asset; optional, search works without it. */
-    private const val GEMOJI_ASSET = "emoji/gemoji.json"
+    private const val GEMOJI_ASSET = "emoji_search/gemoji.json"
 
     /** https://github.com/github/gemoji (MIT), attribution required when shipping the asset. */
     const val GEMOJI_LICENSE_URL = "https://github.com/github/gemoji"
@@ -63,7 +63,8 @@ object EmojiSearchDocuments {
         val aliases = LinkedHashSet<String>()
         val tags = LinkedHashSet<String>()
         val keywords = LinkedHashSet<String>()
-        fun toDocument() = EmojiSearchDocument(emoji, names.toList(), aliases.toList(), tags.toList(), keywords.toList())
+        var category: String? = null
+        fun toDocument() = EmojiSearchDocument(emoji, names.toList(), aliases.toList(), tags.toList(), keywords.toList(), category)
     }
 
     /**
@@ -153,6 +154,7 @@ object EmojiSearchDocuments {
             val emoji = entry.optString("emoji").ifEmpty { continue }
             val doc = document(emoji)
             entry.optString("description").ifEmpty { null }?.let { doc.names += it }
+            entry.optString("category").ifEmpty { null }?.let { if (doc.category == null) doc.category = it }
             val aliases = entry.optJSONArray("aliases")
             if (aliases != null) for (j in 0 until aliases.length()) doc.aliases += aliases.optString(j)
             val tags = entry.optJSONArray("tags")

@@ -99,6 +99,7 @@ class KeyboardSwitcher private constructor() {
     private lateinit var richImm: RichInputMethodManager
     private var isHardwareAcceleratedDrawingEnabled = false
     private lateinit var state: KeyboardState
+    private lateinit var switchActions: SwitchActions
 
     private lateinit var themeContext: Context // initialized together with inputView
 
@@ -132,7 +133,8 @@ class KeyboardSwitcher private constructor() {
     private fun initInternal(latinIme: LatinIME) {
         latinIME = latinIme
         richImm = RichInputMethodManager.getInstance()
-        state = KeyboardState(SwitchActions())
+        switchActions = SwitchActions()
+        state = KeyboardState(switchActions)
         isHardwareAcceleratedDrawingEnabled = latinIME.enableHardwareAcceleration()
     }
 
@@ -479,6 +481,7 @@ class KeyboardSwitcher private constructor() {
         emojiSearchLayoutSet = KeyboardLayoutSet.Builder(themeContext, editor, settings)
             .setKeyboardGeometry(ResourceUtils.getKeyboardWidth(themeContext, settings),
                 ResourceUtils.getKeyboardHeight(themeContext.resources, settings))
+            .setKeyboardMode(KeyboardMode.TEXT)
             .setSubtype(richImm.currentSubtype).build()
         val panel = EmojiSearchPanel(themeContext, { dismissEmojiSearch() }, ::insertEmojiSearchResult) {
             emojiPalettes?.getDescription(it)
@@ -488,12 +491,18 @@ class KeyboardSwitcher private constructor() {
         latinIME.updateSuggestionStripView(view.root)
         view.keyboardView.setKeyboardActionListener(emojiSearchKeys)
         view.keyboardView.setGestureHandlingEnabledByUser(false, false, false)
-        state.onResetKeyboardStateToAlphabet(0, null)
+        state.onStartEmojiSearch(0, null)
         panel.focusQuery()
     }
 
     fun dismissEmojiSearch() {
         if (isEmojiSearchActive) setEmojiKeyboard()
+    }
+
+    fun cancelEmojiSearch() {
+        if (!isEmojiSearchActive) return
+        clearEmojiSearch()
+        switchActions.setKeyboard(KeyboardElement.ALPHABET, KeyboardSwitchState.OTHER)
     }
 
     fun onEmojiSearchHardwareKey(event: KeyEvent): Boolean = emojiSearchPanel?.onHardwareKey(event) == true
@@ -518,8 +527,7 @@ class KeyboardSwitcher private constructor() {
         if (!settings.mIncognitoModeEnabled) RecentEmojis.add(emoji)
         latinIME.onTextInput(emoji)
         if (settings.mAlphaAfterEmojiInEmojiView) {
-            clearEmojiSearch()
-            resetKeyboardStateToAlphabet()
+            cancelEmojiSearch()
         }
     }
 

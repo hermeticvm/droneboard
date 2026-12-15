@@ -133,6 +133,11 @@ class KeyboardLayoutSet internal constructor(private val mContext: Context, priv
             return this
         }
 
+        fun setKeyboardMode(mode: KeyboardMode): Builder {
+            params.mode = mode
+            return this
+        }
+
         fun setSubtype(subtype: RichInputMethodSubtype): Builder {
             val asciiCapable = subtype.rawSubtype.isAsciiCapable
             val forceAscii = (params.editorInfo.imeOptions and EditorInfo.IME_FLAG_FORCE_ASCII) != 0

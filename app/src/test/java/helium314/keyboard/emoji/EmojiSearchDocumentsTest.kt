@@ -22,13 +22,14 @@ class EmojiSearchDocumentsTest {
 
     @Test fun gemojiJsonBuildsDocuments() {
         val json = """[
-            {"emoji": "🚀", "description": "rocket", "aliases": ["ship2"], "tags": ["ship", "launch"]},
+            {"emoji": "🚀", "description": "rocket", "category": "Travel & Places", "aliases": ["ship2"], "tags": ["ship", "launch"]},
             {"emoji": "🐑", "description": "sheep", "aliases": [], "tags": []}
         ]"""
         val documents = parse(json).associateBy { it.emoji }
         val rocket = documents.getValue("🚀")
         assertEquals(listOf("rocket"), rocket.names)
         assertEquals(listOf("ship2"), rocket.aliases)
+        assertEquals("Travel & Places", rocket.category)
         assertTrue("launch" in rocket.tags)
         val sheep = documents.getValue("🐑")
         assertEquals(listOf("sheep"), sheep.names)

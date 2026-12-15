@@ -1,16 +1,21 @@
 package helium314.keyboard
 
+import android.text.InputType
 import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import androidx.core.content.edit
 import androidx.core.view.allViews
 import helium314.keyboard.keyboard.KeyboardElement
 import helium314.keyboard.keyboard.KeyboardLayoutSet
+import helium314.keyboard.keyboard.KeyboardMode
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.emoji.EmojiLayoutParams
 import helium314.keyboard.keyboard.emoji.emojiSearchResultsHeight
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
+import helium314.keyboard.latin.InputAttributes
 import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.RichInputMethodSubtype
 import helium314.keyboard.latin.common.Constants
@@ -77,6 +82,36 @@ class InputTest {
         touchKey('a'.code, MotionEvent.ACTION_DOWN, 300L)
         touchKey('a'.code, MotionEvent.ACTION_UP, 300L)
         assertEquals("a", ShadowInputMethodService.text)
+    }
+
+    @Test fun emojiSearchAppliesSearchFrameAndRestoresHostLayout() {
+        val strip = keyboardSwitcher.stripContainer!!
+        val originalHeight = strip.layoutParams.height
+        keyboardSwitcher.startEmojiSearch()
+        assertEquals(View.VISIBLE, strip.visibility)
+        assertEquals(ViewGroup.LayoutParams.WRAP_CONTENT, strip.layoutParams.height)
+        assertEquals(KeyboardMode.TEXT, keyboardSwitcher.keyboard?.mId?.mode)
+        keyboardSwitcher.cancelEmojiSearch()
+        assertEquals(originalHeight, strip.layoutParams.height)
+        assertEquals(KeyboardElement.ALPHABET, keyboardSwitcher.keyboard?.mId?.element)
+    }
+
+    @Test fun emojiSearchUsesTextLayoutFromNumericHost() {
+        val editor = EditorInfo().apply { inputType = InputType.TYPE_CLASS_NUMBER }
+        val settings = Settings.getInstance()
+        settings.loadSettings(latinIME, settings.current.mLocale, InputAttributes(editor, false, latinIME.packageName))
+        try {
+            keyboardSwitcher.loadKeyboard(editor, Settings.getValues(), 0, null, null)
+            assertEquals(KeyboardElement.NUMBER, keyboardSwitcher.keyboard?.mId?.element)
+            keyboardSwitcher.startEmojiSearch()
+            val searchKeyboard = keyboardSwitcher.keyboard!!
+            assertEquals(KeyboardMode.TEXT, searchKeyboard.mId.mode)
+            assertEquals(KeyboardElement.ALPHABET, searchKeyboard.mId.element)
+            assertTrue(searchKeyboard.getKey('a'.code) != null)
+        } finally {
+            keyboardSwitcher.cancelEmojiSearch()
+            settings.loadSettings(latinIME)
+        }
     }
 
     @Test fun emojiBottomRowOffersSearchOnlyWithoutTheTopStrip() {

@@ -237,7 +237,7 @@ Files allowed: the new asset, a new license/attribution file, `README.md`, and
 `EmojiSearchDocumentsTest.kt`.
 
 1. Add upstream `github/gemoji` (`db/emoji.json`) as
-   `app/src/main/assets/emoji/gemoji.json`.
+   `app/src/main/assets/emoji_search/gemoji.json`.
 2. Add the upstream MIT license text in the repository in the same style as the
    existing third-party license files (do not invent copyright text; preserve
    the upstream notice).

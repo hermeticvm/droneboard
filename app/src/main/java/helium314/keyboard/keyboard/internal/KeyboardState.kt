@@ -301,6 +301,11 @@ class KeyboardState(private val switchActions: SwitchActions) {
         resetToAlpha(autoCapsFlags, recapitalizeMode)
     }
 
+    fun onStartEmojiSearch(autoCapsFlags: Int, recapitalizeMode: RecapitalizeMode?) {
+        prevLayouts.wipe()
+        loadLayout(Alphabet(ShiftMode.UNSHIFT, autoCapsFlags, recapitalizeMode))
+    }
+
     private fun updateAlphabetShiftState(autoCapsFlags: Int, recapitalizeMode: RecapitalizeMode?) {
         if (mode != Mode.ALPHABET) return
         if (recapitalizeMode != null) {

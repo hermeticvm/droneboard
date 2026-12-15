@@ -762,7 +762,7 @@ public class LatinIME extends InputMethodService implements
     @Override
     public void onFinishInputView(final boolean finishingInput) {
         StatsUtils.onFinishInputView();
-        mKeyboardSwitcher.dismissEmojiSearch();
+        mKeyboardSwitcher.cancelEmojiSearch();
         mHandler.onFinishInputView(finishingInput);
         mDictation.onFinishInputView();
         mStatsUtilsManager.onFinishInputView();
@@ -1014,7 +1014,7 @@ public class LatinIME extends InputMethodService implements
     public void onWindowHidden() {
         super.onWindowHidden();
         Log.i(TAG, "onWindowHidden");
-        mKeyboardSwitcher.dismissEmojiSearch();
+        mKeyboardSwitcher.cancelEmojiSearch();
         closeMainKeyboard();
         clearNavigationBarColor();
     }

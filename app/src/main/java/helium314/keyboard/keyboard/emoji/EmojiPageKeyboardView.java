@@ -392,6 +392,20 @@ public final class EmojiPageKeyboardView extends KeyboardView implements
         mPendingLongPress = null;
     }
 
+    public void cancelPendingInput() {
+        mHandler.removeCallbacksAndMessages(null);
+        mPendingKeyDown = null;
+        mPendingLongPress = null;
+        releaseCurrentKey(false);
+        dismissPopupKeysPanel();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        cancelPendingInput();
+        super.onDetachedFromWindow();
+    }
+
     public boolean onDown(final MotionEvent e) {
         final int x = (int) e.getX();
         final int y = (int) e.getY();

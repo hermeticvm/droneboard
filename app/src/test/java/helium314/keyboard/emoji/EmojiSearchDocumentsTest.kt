@@ -16,7 +16,7 @@ class EmojiSearchDocumentsTest {
 
     private fun parse(json: String): List<EmojiSearchDocument> {
         val byEmoji = LinkedHashMap<String, EmojiSearchDocuments.MutableDocument>()
-        EmojiSearchDocuments.loadGemojiJson(json) { emoji -> byEmoji.getOrPut(emoji) { EmojiSearchDocuments.MutableDocument(emoji) } }
+        EmojiSearchDocuments.loadGemojiJson(json) { emoji -> EmojiSearchDocuments.documentFor(byEmoji, emoji) }
         return byEmoji.values.map { it.toDocument() }
     }
 
@@ -41,6 +41,50 @@ class EmojiSearchDocumentsTest {
         assertEquals(listOf("🎂"), EmojiSearchEngine().search(documents, "birthday cake"))
         // tag-only token still finds the emoji
         assertEquals(listOf("🎂"), EmojiSearchEngine().search(documents, "celebration"))
+    }
+
+    @Test fun gemojiVariantsMergeIntoOneDocument() {
+        val json = """[
+            {"emoji": "❤", "description": "heart", "aliases": [], "tags": ["love"]},
+            {"emoji": "❤️", "description": "red heart", "aliases": [], "tags": ["affection"]}
+        ]"""
+        val documents = parse(json)
+        // exactly one document for the base emoji
+        assertEquals(1, documents.size)
+        val doc = documents.single()
+        assertEquals("❤️", doc.emoji) // emoji presentation selector wins
+        assertEquals(listOf("heart", "red heart"), doc.names)
+        assertTrue("love" in doc.tags && "affection" in doc.tags)
+        assertEquals(listOf("❤️"), EmojiSearchEngine().search(documents, "love affection"))
+    }
+
+    @Test fun emojiPresentationPreferredOverTextForm() {
+        // ❤️ first, then ❤ -> ❤️; and ❤ first, then ❤️ -> ❤️
+        val vsFirst = """[
+            {"emoji": "❤️", "description": "red heart", "aliases": [], "tags": ["love"]},
+            {"emoji": "❤", "description": "heart", "aliases": [], "tags": []}
+        ]"""
+        assertEquals("❤️", parse(vsFirst).single().emoji)
+        val plainFirst = """[
+            {"emoji": "❤", "description": "heart", "aliases": [], "tags": ["love"]},
+            {"emoji": "❤️", "description": "red heart", "aliases": [], "tags": []}
+        ]"""
+        assertEquals("❤️", parse(plainFirst).single().emoji)
+    }
+
+    @Test fun untonedBeatsSkinToneRegardlessOfOrder() {
+        val tonedFirst = """[
+            {"emoji": "👍🏽", "description": "thumbs up", "aliases": [], "tags": ["cool"]},
+            {"emoji": "👍", "description": "thumb up", "aliases": [], "tags": []}
+        ]"""
+        val documents = parse(tonedFirst)
+        assertEquals(1, documents.size)
+        assertEquals("👍", documents.single().emoji) // toned first, untoned later -> untoned wins
+        val plainFirst = """[
+            {"emoji": "👍", "description": "thumb up", "aliases": [], "tags": []},
+            {"emoji": "👍🏽", "description": "thumbs up", "aliases": [], "tags": ["cool"]}
+        ]"""
+        assertEquals("👍", parse(plainFirst).single().emoji) // untoned first stays
     }
 
     @Test fun dictionaryEntryWithEmojiWordAddsNames() {

@@ -43,7 +43,7 @@ object EmojiSearchDocuments {
         cache[key]?.let { return it }
         if (!DirectBoot.isUnlocked(context)) return emptyList()
         val byEmoji = LinkedHashMap<String, MutableDocument>()
-        fun document(emoji: String) = byEmoji.getOrPut(emoji) { MutableDocument(emoji) }
+        fun document(emoji: String) = documentFor(byEmoji, emoji)
         for (locale in locales.distinctBy { it.language }) {
             val file = DictionaryInfoUtils.getCachedDictForLocaleAndType(locale, Dictionary.TYPE_EMOJI, context)
                 ?: DictionaryFactory.extractBuiltInEmojiDict(context, locale)
@@ -58,13 +58,44 @@ object EmojiSearchDocuments {
 
     fun clear() = synchronized(this) { cache.clear() }
 
-    internal class MutableDocument(val emoji: String) {
+    internal class MutableDocument(var emoji: String) {
         val names = LinkedHashSet<String>()
         val aliases = LinkedHashSet<String>()
         val tags = LinkedHashSet<String>()
         val keywords = LinkedHashSet<String>()
         fun toDocument() = EmojiSearchDocument(emoji, names.toList(), aliases.toList(), tags.toList(), keywords.toList())
     }
+
+    /**
+     * Document for [emoji], keyed by its base emoji ([EmojiSearchEngine.baseEmoji]): display
+     * forms that differ only by variation selector or skin tone merge into one document.
+     * The display form is chosen deliberately: an untoned form always beats a skin-tone
+     * variant; among candidates with the same skin-tone state, one containing the emoji
+     * presentation selector (U+FE0F) wins; otherwise the first-seen form is kept.
+     */
+    internal fun documentFor(
+        documents: MutableMap<String, MutableDocument>,
+        emoji: String,
+    ): MutableDocument {
+        val base = EmojiSearchEngine.baseEmoji(emoji)
+        val existing = documents[base]
+        if (existing == null) return MutableDocument(emoji).also { documents[base] = it }
+        val tone = hasSkinTone(emoji)
+        val existingTone = hasSkinTone(existing.emoji)
+        if (existingTone && !tone) existing.emoji = emoji
+        else if (tone == existingTone && hasEmojiPresentation(emoji) && !hasEmojiPresentation(existing.emoji)) existing.emoji = emoji
+        return existing
+    }
+    private fun hasEmojiPresentation(text: String) = text.contains('\uFE0F')
+
+    private fun hasSkinTone(text: String) = SKIN_TONES.any { text.contains(it) }
+
+    /** Skin-tone modifiers, as two-char surrogate pairs (non-BMP code points). */
+    private val SKIN_TONES = arrayOf(
+        String(Character.toChars(0x1F3FB)), String(Character.toChars(0x1F3FC)),
+        String(Character.toChars(0x1F3FD)), String(Character.toChars(0x1F3FE)),
+        String(Character.toChars(0x1F3FF)),
+    )
 
     /**
      * One binary dictionary entry: if [word] is an emoji, its targets are this emoji's names;

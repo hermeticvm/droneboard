@@ -14,7 +14,7 @@ import java.io.File
 import java.util.Locale
 
 /**
- * Builds [EmojiSearchDocument]s for the emoji search engine: one document per emoji,
+ * Droneboard: builds [EmojiSearchDocument]s for the emoji search engine: one document per emoji,
  * grouping all names and keywords from the binary emoji dictionaries of [locales], plus
  * upstream gemoji data (MIT, see [GEMOJI_LICENSE_URL]) if the asset `emoji/gemoji.json`
  * is available.

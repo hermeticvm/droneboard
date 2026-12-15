@@ -7,9 +7,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/**
- * Tests for the pure emoji search engine. All fixtures are inline; no device, no network.
- */
 class EmojiSearchEngineTest {
 
     private val engine = EmojiSearchEngine()

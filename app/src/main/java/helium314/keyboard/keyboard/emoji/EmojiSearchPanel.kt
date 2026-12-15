@@ -53,7 +53,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Owned by the IME view. The query never becomes the host app's input connection. */
+/** Droneboard: owned by the IME view; the query never becomes the host app's input connection. */
 internal class EmojiSearchPanel(
     context: Context,
     private val onDismiss: () -> Unit,

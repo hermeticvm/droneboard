@@ -35,7 +35,7 @@ internal class EmojiLayoutParams(res: Resources) {
     }
 }
 
-/** Leave space for the editor and use whole emoji rows rather than clipping the last row. */
+/** Droneboard: leave space for the editor and use whole emoji rows rather than clipping the last row. */
 internal fun emojiSearchResultsHeight(screenHeight: Int, typingHeight: Int, headerHeight: Int, rowHeight: Int): Int {
     val budget = minOf(screenHeight / 5, screenHeight * 3 / 5 - typingHeight - headerHeight)
     return (budget / rowHeight).coerceIn(1, 4) * rowHeight

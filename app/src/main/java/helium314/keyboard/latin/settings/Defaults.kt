@@ -112,7 +112,7 @@ object Defaults {
     val PREF_KEY_GAP_SCALE = Array(4) { DEFAULT_SIZE_SCALE }
     const val PREF_FONT_SCALE = DEFAULT_SIZE_SCALE
     const val PREF_HINT_FONT_SCALE = DEFAULT_SIZE_SCALE
-    // Keep the nine-column phone grid, with a little more space around each emoji.
+    // Droneboard: keep the nine-column phone grid, with a little more space around each emoji.
     const val PREF_EMOJI_FONT_SCALE = 0.92f
     const val PREF_EMOJI_KEY_FIT = true
     const val PREF_EMOJI_SKIN_TONE = ""

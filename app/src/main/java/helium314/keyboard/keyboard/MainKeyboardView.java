@@ -311,7 +311,7 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         PointerTracker.setKeyboardActionListener(listener);
     }
 
-    /** Allows an overlaid keyboard to leave space between its keys interactive underneath. */
+    /** Droneboard: allows an overlaid keyboard to leave space between its keys interactive underneath. */
     public void setPassThroughNonKeyTouches(final boolean enabled) {
         mPassThroughNonKeyTouches = enabled;
     }

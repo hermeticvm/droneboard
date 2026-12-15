@@ -167,7 +167,7 @@ class KeyboardLayoutSet internal constructor(private val mContext: Context, priv
                 val builder = Builder(context, ei, null)
                 builder.params.mode = KeyboardMode.TEXT
                 val sv = Settings.getValues()
-                // In-place search always has English metadata; the lower key is only a fallback for a hidden strip.
+                // Droneboard: in-place search always has English metadata; the lower key is only a fallback for a hidden strip.
                 builder.params.emojiSearchAvailable = !sv.isSecondaryStripVisible && DirectBoot.isUnlocked(context)
                 val width = ResourceUtils.getKeyboardWidth(context, sv)
                 // actually the keyboard does not have full height, but at this point we use it to get correct key heights

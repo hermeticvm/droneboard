@@ -5,7 +5,7 @@ import java.text.Normalizer
 import java.util.Locale
 
 /**
- * Search document for one emoji: every searchable field, normalized (see [normalize]).
+ * Droneboard: search document for one emoji: every searchable field, normalized (see [normalize]).
  *
  * The display form ([emoji], e.g. `❤️`) stays separate from the search fields; documents may
  * contain several entries with different display forms for the same base emoji, which the
@@ -26,7 +26,7 @@ data class EmojiSearchDocument(
 }
 
 /**
- * Pure emoji search engine: takes documents, returns emoji strings. Free of Android, Context
+ * Droneboard: pure emoji search engine: takes documents, returns emoji strings. Free of Android, Context
  * and dictionary APIs.
  *
  * Matching: every query token must match at least one field of a document; tokens may come

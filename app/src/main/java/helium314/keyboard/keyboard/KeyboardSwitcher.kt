@@ -523,7 +523,7 @@ class KeyboardSwitcher private constructor() {
         }
     }
 
-    // Only the dedicated search keyboard listener sees these key events. Unknown toolbar and
+    // Droneboard: only the dedicated search keyboard listener sees these key events; unknown toolbar and
     // popup actions never fall through to the host app's listener or start a host gesture.
     private val emojiSearchKeys = object : KeyboardActionListener.Adapter() {
         override fun onPressKey(primaryCode: Int, repeatCount: Int, pointerCount: Int, hapticEvent: HapticEvent) {

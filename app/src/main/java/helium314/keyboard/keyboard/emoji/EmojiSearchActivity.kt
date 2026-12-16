@@ -373,7 +373,8 @@ class EmojiSearchActivity : ComponentActivity() {
             keyboard.addKeyLast(key)
             if (firstKey == null) firstKey = key
         }
-        emojiPageKeyboardView.invalidate()
+        // invalidate() alone would redraw the cached key layer, which still holds the previous results
+        emojiPageKeyboardView.invalidateAllKeys()
 
         searchText = text
         firstSearchDone = true

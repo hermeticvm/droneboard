@@ -1,0 +1,2 @@
+- Fixed emoji search showing no results: the matching emojis were found but not drawn since 0.3.0. They now appear as you type and update with every letter.
+- Removing an emoji from Recents (long-press, then remove) now takes it off the screen right away.

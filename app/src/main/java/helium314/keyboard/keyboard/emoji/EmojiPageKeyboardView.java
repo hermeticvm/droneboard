@@ -320,8 +320,10 @@ public final class EmojiPageKeyboardView extends KeyboardView implements
             (popupKeysPanel != null ? popupKeysPanel : descriptionPanel)
                 .showPopupKeysPanel(this, this, pointX, pointY,
                     (popupKey) -> {
-                        if (keyboard.isRecents()) mEmojiViewCallback.onRemoveRecentsKey(key);
-                        else mEmojiViewCallback.onReleaseKey(popupKey);
+                        if (keyboard.isRecents()) {
+                            mEmojiViewCallback.onRemoveRecentsKey(key);
+                            invalidateAllKeys(); // the cached key layer still shows the removed emoji
+                        } else mEmojiViewCallback.onReleaseKey(popupKey);
                         return Unit.INSTANCE;
                     }
                 );

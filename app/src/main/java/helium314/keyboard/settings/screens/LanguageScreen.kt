@@ -72,11 +72,11 @@ fun LanguageScreen(
     onClickBack: () -> Unit,
 ) {
     val ctx = LocalContext.current
-    val sortedSubtypes by remember { mutableStateOf(getSortedSubtypes(ctx)) }
     val b = (LocalContext.current.getActivity() as? SettingsActivity)?.prefChanged?.collectAsState()
     if ((b?.value ?: 0) < 0)
         Log.v("irrelevant", "stupid way to trigger recomposition on preference change")
-    val enabledSubtypes = SubtypeSettings.getEnabledSubtypes()
+    val sortedSubtypes = remember(b?.value) { getSortedSubtypes(ctx) }
+    val enabledSubtypes = remember(b?.value) { SubtypeSettings.getEnabledSubtypes().toSet() }
     val (fullSupportSubtypes, otherSubtypes) = remember(sortedSubtypes) {
         sortedSubtypes.partition { PredictionEngines.of(ctx, it.locale()).isFullSupport }
     }
@@ -102,7 +102,7 @@ fun LanguageScreen(
         },
         itemContent = { SubtypeRow(it, it in enabledSubtypes) },
         content = {
-            val enabledOther = otherSubtypes.filter { it in enabledSubtypes }
+            val enabledOther = remember(otherSubtypes, enabledSubtypes) { otherSubtypes.filter { it in enabledSubtypes } }
             val visibleOther = if (showAllOther) otherSubtypes else enabledOther
             Scaffold(
                 contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
@@ -172,12 +172,16 @@ private fun SubtypeRow(subtype: InputMethodSubtype, isEnabled: Boolean) {
     ) {
         var showNoDictDialog by remember { mutableStateOf(false) }
         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(subtype.displayName(), style = MaterialTheme.typography.bodyLarge)
-            val description = if (SubtypeSettings.isAdditionalSubtype(subtype)) {
-                val secondaryLocales = subtype.getExtraValueOf(ExtraValue.SECONDARY_LOCALES)?.split(Separators.KV)
-                    ?.joinToString(", ") { it.constructLocale().localizedDisplayName(ctx.resources) }
-                stringResource(R.string.custom_subtype) + (secondaryLocales?.let { "\n$it" } ?: "")
-            } else null
+            val displayName = remember(subtype) { subtype.displayName() }
+            Text(displayName, style = MaterialTheme.typography.bodyLarge)
+            val customSubtypeLabel = stringResource(R.string.custom_subtype)
+            val description = remember(subtype, customSubtypeLabel) {
+                if (SubtypeSettings.isAdditionalSubtype(subtype)) {
+                    val secondaryLocales = subtype.getExtraValueOf(ExtraValue.SECONDARY_LOCALES)?.split(Separators.KV)
+                        ?.joinToString(", ") { it.constructLocale().localizedDisplayName(ctx.resources) }
+                    customSubtypeLabel + (secondaryLocales?.let { "\n$it" } ?: "")
+                } else null
+            }
             if (description != null)
                 Text(
                     text = description,

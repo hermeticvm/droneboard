@@ -163,8 +163,11 @@ object DictionaryInfoUtils {
         return targetFile
     }
 
+    private var cachedAssetsDictionaryList: Array<String>? = null
+
     fun getAssetsDictionaryList(context: Context): Array<String>? =
-        runCatching { context.assets.list(ASSETS_DICTIONARY_FOLDER) }.getOrNull()
+        cachedAssetsDictionaryList ?: runCatching { context.assets.list(ASSETS_DICTIONARY_FOLDER) }.getOrNull()
+            ?.also { cachedAssetsDictionaryList = it }
 
     @JvmStatic
     fun looksValidForDictionaryInsertion(text: CharSequence, spacingAndPunctuations: SpacingAndPunctuations): Boolean {

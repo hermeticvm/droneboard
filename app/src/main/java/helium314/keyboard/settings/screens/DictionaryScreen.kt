@@ -55,10 +55,12 @@ fun DictionaryScreen(
     onClickBack: () -> Unit,
 ) {
     val ctx = LocalContext.current
-    val enabledLanguages = SubtypeSettings.getEnabledSubtypes(true).map { it.locale().language }
-    val cachedDictFolders = DictionaryInfoUtils.getCacheDirectories(ctx).map { it.name }
-    val comparer = compareBy<Locale>({ it.language !in enabledLanguages }, { it.toLanguageTag() !in cachedDictFolders }, { it.displayName })
-    val dictionaryLocales = listOf<Locale?>(null) + getDictionaryLocales(ctx).sortedWith(comparer)
+    val dictionaryLocales = remember {
+        val enabledLanguages = SubtypeSettings.getEnabledSubtypes(true).mapTo(HashSet()) { it.locale().language }
+        val cachedDictFolders = DictionaryInfoUtils.getCacheDirectories(ctx).mapTo(HashSet()) { it.name }
+        val comparer = compareBy<Locale>({ it.language !in enabledLanguages }, { it.toLanguageTag() !in cachedDictFolders }, { it.displayName })
+        listOf<Locale?>(null) + getDictionaryLocales(ctx).sortedWith(comparer)
+    }
     var selectedLocale: Locale? by remember { mutableStateOf(null) }
     var showAddDictDialog by remember { mutableStateOf(false) }
     val dictPicker = dictionaryFilePicker(selectedLocale)
@@ -97,13 +99,18 @@ fun DictionaryScreen(
                         .padding(vertical = 8.dp, horizontal = 16.dp)
                         .fillMaxWidth()
                 ) {
-                    val (dicts, hasInternal) = getUserAndInternalDictionaries(ctx, locale)
-                    val types = dicts.mapTo(mutableListOf()) { it.name.substringBefore("_${DictionaryInfoUtils.USER_DICTIONARY_SUFFIX}") }
-                    if (hasInternal && !types.contains(Dictionary.TYPE_MAIN))
-                        types.add(0, stringResource(R.string.internal_dictionary_summary))
-                    Text(locale.localizedDisplayName(LocalResources.current))
+                    val resources = LocalResources.current
+                    val internalSummary = stringResource(R.string.internal_dictionary_summary)
+                    val (displayName, typesText) = remember(locale, internalSummary) {
+                        val (dicts, hasInternal) = getUserAndInternalDictionaries(ctx, locale)
+                        val types = dicts.mapTo(mutableListOf()) { it.name.substringBefore("_${DictionaryInfoUtils.USER_DICTIONARY_SUFFIX}") }
+                        if (hasInternal && !types.contains(Dictionary.TYPE_MAIN))
+                            types.add(0, internalSummary)
+                        locale.localizedDisplayName(resources) to types.joinToString(", ")
+                    }
+                    Text(displayName)
                     Text(
-                        types.joinToString(", "),
+                        typesText,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

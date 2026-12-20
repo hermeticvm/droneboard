@@ -59,10 +59,12 @@ fun BackupRestorePreference(setting: Setting) {
     var showDialog by rememberSaveable { mutableStateOf(false) }
     val ctx = LocalContext.current
     var error: String? by rememberSaveable { mutableStateOf(null) }
-    val backupLauncher = backupLauncher { error = it }
-    val restoreLauncher = restoreLauncher { error = it }
+    var pendingAction by rememberSaveable { mutableStateOf(0) } // 1 = backup, 2 = restore
     Preference(name = setting.title, onClick = { showDialog = true })
-    if (showDialog) {
+    if (showDialog || pendingAction != 0) {
+        val backupLauncher = backupLauncher { error = it; pendingAction = 0 }
+        val restoreLauncher = restoreLauncher { error = it; pendingAction = 0 }
+        if (showDialog)
         ConfirmationDialog(
             onDismissRequest = { showDialog = false },
             title = { Text(stringResource(R.string.backup_restore_title)) },
@@ -71,11 +73,13 @@ fun BackupRestorePreference(setting: Setting) {
             neutralButtonText = stringResource(R.string.button_restore),
             onNeutral = {
                 showDialog = false
+                pendingAction = 2
                 val intent = IntentUtils.getResolvableTypeIntent(ctx, "application/zip")
                     .setAction(Intent.ACTION_OPEN_DOCUMENT)
                 restoreLauncher.launch(intent)
             },
             onConfirmed = {
+                pendingAction = 1
                 val currentDate = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Calendar.getInstance().time)
                 val intent = IntentUtils.getResolvableTypeIntent(ctx, "application/zip")
                     .setAction(Intent.ACTION_CREATE_DOCUMENT)

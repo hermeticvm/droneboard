@@ -79,7 +79,6 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val ctx: Context = this
-        val cvDeferred = lifecycleScope.async(Dispatchers.Default) { ComposeView(context = ctx) }
         val jobs = mutableListOf(
             lifecycleScope.launch(Dispatchers.Default) { settingsContainer = SettingsContainer(ctx) },
             lifecycleScope.launch(Dispatchers.Default) {
@@ -87,7 +86,6 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
                 val inputAttributes = InputAttributes(EditorInfo(), false, packageName)
                 Settings.getInstance().loadSettings(ctx, resources.configuration.locale(), inputAttributes)
             },
-            lifecycleScope.launch(Dispatchers.Default) { setContentView(cvDeferred.await()) },
             lifecycleScope.launch(Dispatchers.IO) { cleanUnusedMainDicts(ctx) },
             lifecycleScope.launch(Dispatchers.IO) {
                 crashReportFiles.value = findCrashReports(!BuildConfig.DEBUG && !DebugFlags.DEBUG_ENABLED)
@@ -99,8 +97,9 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
 
         val spellchecker = intent?.getBooleanExtra("spellchecker", false) ?: false
 
-        val cv = runBlocking { cvDeferred.await() }
+        val cv = ComposeView(context = this)
         runBlocking { jobs.joinAll() }
+        setContentView(cv)
         cv.setContent {
             Theme {
                 Surface {
@@ -260,6 +259,9 @@ open class SettingsActivity : ComponentActivity(), SharedPreferences.OnSharedPre
     }
 
     override fun onSharedPreferenceChanged(prefereces: SharedPreferences?, key: String?) {
+        if (key == Settings.PREF_LAST_SHOWN_EMOJI_CATEGORY_ID
+            || key == Settings.PREF_LAST_SHOWN_EMOJI_CATEGORY_PAGE_ID
+            || key == Settings.PREF_RECENT_EMOJIS) return
         prefChanged()
     }
 }

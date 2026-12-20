@@ -176,14 +176,17 @@ fun SubtypeScreen(
                             setCurrentSubtype(currentSubtype.without(ExtraValue.POPUP_ORDER))
                         }
                     }
-                    ActionRow(onClick = { showHintOrderDialog = true }) {
-                        Text(stringResource(R.string.hint_source),
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(start = 10.dp)
-                        )
-                        DefaultButton(currentSubtype.getExtraValueOf(ExtraValue.HINT_ORDER) == null) {
-                            setCurrentSubtype(currentSubtype.without(ExtraValue.HINT_ORDER))
+                    if (prefs.getBoolean(Settings.PREF_SHOW_HINTS, Defaults.PREF_SHOW_HINTS)
+                        && prefs.getBoolean(Settings.PREF_SHOW_SECONDARY_CHARACTERS, Defaults.PREF_SHOW_SECONDARY_CHARACTERS)) {
+                        ActionRow(onClick = { showHintOrderDialog = true }) {
+                            Text(stringResource(R.string.hint_source),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(start = 10.dp)
+                            )
+                            DefaultButton(currentSubtype.getExtraValueOf(ExtraValue.HINT_ORDER) == null) {
+                                setCurrentSubtype(currentSubtype.without(ExtraValue.HINT_ORDER))
+                            }
                         }
                     }
                 }

@@ -55,6 +55,9 @@ fun PreferencesScreen(
         Settings.PREF_ENTER_KEY_DELAY,
         Settings.PREF_SHOW_HINTS,
         if (prefs.getBoolean(Settings.PREF_SHOW_HINTS, Defaults.PREF_SHOW_HINTS))
+            Settings.PREF_SHOW_SECONDARY_CHARACTERS else null,
+        if (prefs.getBoolean(Settings.PREF_SHOW_HINTS, Defaults.PREF_SHOW_HINTS)
+            && prefs.getBoolean(Settings.PREF_SHOW_SECONDARY_CHARACTERS, Defaults.PREF_SHOW_SECONDARY_CHARACTERS))
             Settings.PREF_POPUP_KEYS_HINT_ORDER else null,
         Settings.PREF_POPUP_KEYS_ORDER,
         Settings.PREF_SHOW_POPUP_HINTS,
@@ -77,6 +80,7 @@ fun PreferencesScreen(
         if (SubtypeSettings.getEnabledSubtypes(true).any { it.locale().language in localesWithLocalizedNumberRow })
             Settings.PREF_LOCALIZED_NUMBER_ROW else null,
         if (prefs.getBoolean(Settings.PREF_SHOW_HINTS, Defaults.PREF_SHOW_HINTS)
+            && prefs.getBoolean(Settings.PREF_SHOW_SECONDARY_CHARACTERS, Defaults.PREF_SHOW_SECONDARY_CHARACTERS)
             && prefs.getBoolean(Settings.PREF_SHOW_NUMBER_ROW, Defaults.PREF_SHOW_NUMBER_ROW))
             Settings.PREF_SHOW_NUMBER_ROW_HINTS else null,
         if (!prefs.getBoolean(Settings.PREF_SHOW_NUMBER_ROW, Defaults.PREF_SHOW_NUMBER_ROW))
@@ -134,6 +138,15 @@ fun createPreferencesSettings(context: Context) = listOf(
     },
     Setting(context, Settings.PREF_SHOW_HINTS, R.string.show_hints, R.string.show_hints_summary) {
         SwitchPreference(it, Defaults.PREF_SHOW_HINTS) { KeyboardSwitcher.getInstance().reloadKeyboard() }
+    },
+    Setting(
+        context, Settings.PREF_SHOW_SECONDARY_CHARACTERS, R.string.show_secondary_characters,
+        R.string.show_secondary_characters_summary
+    ) {
+        SwitchPreference(it, Defaults.PREF_SHOW_SECONDARY_CHARACTERS) {
+            KeyboardLayoutSet.onKeyboardThemeChanged()
+            KeyboardSwitcher.getInstance().reloadKeyboard()
+        }
     },
     Setting(context, Settings.PREF_POPUP_KEYS_HINT_ORDER, R.string.hint_source) {
         ReorderSwitchPreference(it, Defaults.PREF_POPUP_KEYS_HINT_ORDER)

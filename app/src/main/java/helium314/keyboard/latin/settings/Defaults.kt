@@ -99,15 +99,16 @@ object Defaults {
     @JvmField
     val PREF_SPLIT_SPACER_SCALE = Array(4) { DEFAULT_SIZE_SCALE }
     @JvmField
-    // Droneboard: Gboard-sized keys by default (100 % was about 20 % taller per row than Gboard)
-    val PREF_KEYBOARD_HEIGHT_SCALE = Array(4) { 0.85f }
+    // Droneboard: align phone keyboard proportions with the default Android keyboard, with slightly taller rows.
+    val PREF_KEYBOARD_HEIGHT_SCALE = Array(4) { 0.94f }
     @JvmField
     val PREF_BOTTOM_ROW_SCALE = Array(4) { DEFAULT_SIZE_SCALE }
     @JvmField
-    // DEFAULT_SIZE_SCALE for portrait, 0 for landscape (normal and folded)
-    val PREF_BOTTOM_PADDING_SCALE = arrayOf(DEFAULT_SIZE_SCALE, 0f, DEFAULT_SIZE_SCALE, 0f)
+    // Droneboard: let the bottom row extend into the system gesture area without extra bottom padding.
+    val PREF_BOTTOM_PADDING_SCALE = Array(4) { 0f }
     @JvmField
-    val PREF_SIDE_PADDING_SCALE = Array(8) { 0f }
+    // Droneboard: keep a small margin from rounded display edges.
+    val PREF_SIDE_PADDING_SCALE = Array(8) { 0.07f }
     @JvmField
     val PREF_KEY_GAP_SCALE = Array(4) { DEFAULT_SIZE_SCALE }
     const val PREF_FONT_SCALE = DEFAULT_SIZE_SCALE
@@ -172,6 +173,7 @@ object Defaults {
     const val PREF_SHOW_NUMBER_ROW_HINTS = false
     const val PREF_CUSTOM_CURRENCY_KEY = ""
     const val PREF_SHOW_HINTS = true
+    const val PREF_SHOW_SECONDARY_CHARACTERS = false
     const val PREF_POPUP_KEYS_ORDER = POPUP_KEYS_ORDER_DEFAULT
     const val PREF_POPUP_KEYS_HINT_ORDER = POPUP_KEYS_LABEL_DEFAULT
     const val PREF_SHOW_POPUP_HINTS = false

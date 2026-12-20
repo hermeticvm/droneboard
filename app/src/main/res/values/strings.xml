@@ -323,6 +323,10 @@
     <string name="show_hints">Show key hints</string>
     <!-- Description of the settings to show hints -->
     <string name="show_hints_summary">Show long-press hints</string>
+    <!-- Title of the setting to show secondary special characters on keys -->
+    <string name="show_secondary_characters">Show secondary characters</string>
+    <!-- Description of the setting to show secondary special characters on keys -->
+    <string name="show_secondary_characters_summary">Show long-press special characters on keys</string>
     <!-- Preferences item to set popup key order and select hints source -->
     <string name="popup_order_and_hint_source">Popup key order and hints source</string>
     <!-- Title of the setting to select key hints source -->

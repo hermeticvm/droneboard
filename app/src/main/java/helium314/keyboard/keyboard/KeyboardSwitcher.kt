@@ -526,10 +526,10 @@ class KeyboardSwitcher private constructor() {
     private fun insertEmojiSearchResult(emoji: String) {
         val settings = Settings.getValues()
         if (!settings.mIncognitoModeEnabled) RecentEmojis.add(emoji)
-        latinIME.onTextInput(emoji)
         if (settings.mAlphaAfterEmojiInEmojiView) {
             cancelEmojiSearch()
         }
+        latinIME.onTextInput(emoji)
     }
 
     // Droneboard: only the dedicated search keyboard listener sees these key events; unknown toolbar and

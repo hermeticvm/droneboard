@@ -17,6 +17,7 @@ import helium314.keyboard.keyboard.emoji.emojiSearchResultsHeight
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.InputAttributes
 import helium314.keyboard.latin.LatinIME
+import helium314.keyboard.latin.R
 import helium314.keyboard.latin.RichInputMethodSubtype
 import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.settings.Settings
@@ -94,6 +95,30 @@ class InputTest {
         keyboardSwitcher.cancelEmojiSearch()
         assertEquals(originalHeight, strip.layoutParams.height)
         assertEquals(KeyboardElement.ALPHABET, keyboardSwitcher.keyboard?.mId?.element)
+    }
+
+    @Test fun suggestionStripVisibilityDoesNotShowSuggestionsAlongsideToolbar() {
+        val stripView = keyboardSwitcher.stripContainer!!.findViewById<View>(R.id.suggestion_strip_view) as helium314.keyboard.latin.suggestions.SuggestionStripView
+        val suggestionsStrip = stripView.findViewById<View>(R.id.suggestions_strip)
+        val toolbarContainer = stripView.findViewById<View>(R.id.toolbar_container)
+
+        stripView.setToolbarVisibility(true)
+        assertEquals(View.VISIBLE, toolbarContainer.visibility)
+        assertEquals(View.GONE, suggestionsStrip.visibility)
+
+        // Switching to emoji or emoji search and back toggles SuggestionStripView visibility;
+        // when toolbarContainer is open, suggestionsStrip must stay GONE instead of appearing beside the toolbar.
+        keyboardSwitcher.setEmojiKeyboard()
+        keyboardSwitcher.startEmojiSearch()
+        keyboardSwitcher.dismissEmojiSearch()
+        keyboardSwitcher.resetKeyboardStateToAlphabet()
+        assertEquals(View.VISIBLE, stripView.visibility)
+        assertEquals(View.VISIBLE, toolbarContainer.visibility)
+        assertEquals(View.GONE, suggestionsStrip.visibility)
+
+        stripView.setToolbarVisibility(false)
+        assertEquals(View.GONE, toolbarContainer.visibility)
+        assertEquals(View.VISIBLE, suggestionsStrip.visibility)
     }
 
     @Test fun emojiSearchUsesTextLayoutFromNumericHost() {

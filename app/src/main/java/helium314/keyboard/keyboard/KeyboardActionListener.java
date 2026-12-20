@@ -117,6 +117,7 @@ public interface KeyboardActionListener {
      */
     boolean onHorizontalSpaceSwipe(int steps);
     boolean onVerticalSpaceSwipe(int steps);
+    void onSpaceSwipeLanguageProgress(float progress);
     void onEndSpaceSwipe();
     void toggleLayout(LayoutDirective.Utility layout, int autoCapsFlags, @Nullable RecapitalizeMode recapitalizeMode);
     void onLongPressAlphaSymbolForNumpad();
@@ -171,6 +172,8 @@ public interface KeyboardActionListener {
         public boolean onVerticalSpaceSwipe(int steps) {
             return false;
         }
+        @Override
+        public void onSpaceSwipeLanguageProgress(float progress) {}
         @Override
         public void toggleLayout(LayoutDirective.Utility layout, int autoCapsFlags, @Nullable RecapitalizeMode recapitalizeMode) {}
         @Override

@@ -30,6 +30,7 @@ import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.InputMethodSubtype;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -69,6 +70,7 @@ import helium314.keyboard.latin.suggestions.SuggestedWords;
 import helium314.keyboard.latin.utils.KtxKt;
 import helium314.keyboard.latin.utils.LanguageOnSpacebarUtils;
 import helium314.keyboard.latin.utils.Log;
+import helium314.keyboard.latin.utils.SubtypeSettings;
 import helium314.keyboard.latin.utils.TypefaceUtils;
 
 import java.util.ArrayList;
@@ -123,6 +125,10 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     private final Paint mArmedEnterRingPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF mArmedEnterRingRect = new RectF();
     private final TextPaint mSpacebarEllipsizePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private float mLanguageSwipeProgress;
+    private String mLanguageSwipePrevious;
+    private String mLanguageSwipeNext;
+    private RichInputMethodSubtype mLanguageSwipeSubtype;
 
     // Key preview
     private final KeyPreviewDrawParams mKeyPreviewDrawParams;
@@ -749,6 +755,10 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
     public void closing() {
         cancelAllOngoingEvents();
         mPopupKeysKeyboardCache.clear();
+        mLanguageSwipeProgress = 0f;
+        mLanguageSwipePrevious = null;
+        mLanguageSwipeNext = null;
+        mLanguageSwipeSubtype = null;
     }
 
     public void onHideWindow() {
@@ -808,6 +818,10 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         if (subtypeChanged) {
             KeyPreviewView.clearTextCache();
         }
+        mLanguageSwipeProgress = 0f;
+        mLanguageSwipePrevious = null;
+        mLanguageSwipeNext = null;
+        mLanguageSwipeSubtype = null;
         mLanguageOnSpacebarFormatType = languageOnSpacebarFormatType;
         mHasMultipleEnabledIMEsOrSubtypes = hasMultipleEnabledIMEsOrSubtypes;
         final ObjectAnimator animator = mLanguageOnSpacebarFadeoutAnimator;
@@ -880,40 +894,12 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         return TypefaceUtils.getStringWidth(text, paint) <= maxTextWidth;
     }
 
-    // Layout language name on spacebar.
+    // Droneboard: show compact language codes ("EN · DE") when secondary locales are active; otherwise show the language name.
     private String layoutLanguageOnSpacebar(final Paint paint,
             final RichInputMethodSubtype subtype, final int width) {
-        // Choose appropriate language name to fit into the width.
-
-        final List<Locale> secondaryLocales = Settings.getValues().mSecondaryLocales;
-        // avoid showing same language twice
-        final List<Locale> secondaryLocalesToUse = withoutDuplicateLanguages(secondaryLocales, subtype.getLocale().getLanguage());
-        if (!secondaryLocalesToUse.isEmpty()) {
-            StringBuilder sb = new StringBuilder(subtype.getMiddleDisplayName());
-            final Locale displayLocale = ConfigurationCompatKt.locale(getResources().getConfiguration());
-            for (Locale locale : secondaryLocalesToUse) {
-                sb.append(" · ");
-                sb.append(locale.getDisplayLanguage(displayLocale));
-            }
-            final String full = sb.toString();
-            if (fitsTextIntoWidth(width, full, paint)) {
-                return full;
-            }
-            sb.setLength(0);
-            final String primaryCode = subtype.getLocale().getLanguage().toUpperCase(displayLocale);
-            sb.append(primaryCode);
-            for (Locale locale : secondaryLocalesToUse) {
-                sb.append(" · ");
-                sb.append(locale.getLanguage().toUpperCase(displayLocale));
-            }
-            final String middle = sb.toString();
-            if (fitsTextIntoWidth(width, middle, paint)) {
-                return middle;
-            }
-            final String compact = primaryCode + " · +" + secondaryLocalesToUse.size();
-            if (fitsTextIntoWidth(width, compact, paint)) {
-                return compact;
-            }
+        final Locale displayLocale = ConfigurationCompatKt.locale(getResources().getConfiguration());
+        if (!Settings.getValues().mSecondaryLocales.isEmpty()) {
+            return compactLanguageLabel(subtype, displayLocale);
         }
 
         if (mLanguageOnSpacebarFormatType == LanguageOnSpacebarUtils.FORMAT_TYPE_FULL_LOCALE) {
@@ -928,7 +914,6 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
             return middleText;
         }
 
-        final Locale displayLocale = ConfigurationCompatKt.locale(getResources().getConfiguration());
         final String shortCode = subtype.getLocale().getLanguage().toUpperCase(displayLocale);
         if (fitsTextIntoWidth(width, shortCode, paint)) {
             return shortCode;
@@ -937,21 +922,24 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
         return "";
     }
 
-    private List<Locale> withoutDuplicateLanguages(List<Locale> locales, String mainLanguage) {
-        ArrayList<String> languages = new ArrayList<String>() {{ add(mainLanguage); }};
-        ArrayList<Locale> newLocales = new ArrayList<>();
-        for (Locale locale : locales) {
-            boolean keep = true;
-            for (String language : languages) {
-                if (locale.getLanguage().equals(language))
-                    keep = false;
-            }
-            if (!keep)
-                continue;
-            languages.add(locale.getLanguage());
-            newLocales.add(locale);
+    private String compactLanguageLabel(final RichInputMethodSubtype subtype, final Locale displayLocale) {
+        final List<String> codes = new ArrayList<>();
+        final StringBuilder label = new StringBuilder();
+        addLanguageCode(label, codes, subtype.getLocale().getLanguage(), displayLocale);
+        for (final Locale locale : Settings.getValues().mSecondaryLocales) {
+            addLanguageCode(label, codes, locale.getLanguage(), displayLocale);
         }
-        return newLocales;
+        return label.toString();
+    }
+
+    private static void addLanguageCode(final StringBuilder label, final List<String> codes,
+            final String language, final Locale displayLocale) {
+        if (language.isEmpty()) return;
+        final String code = language.toUpperCase(displayLocale);
+        if (codes.contains(code)) return;
+        codes.add(code);
+        if (label.length() > 0) label.append(" · ");
+        label.append(code);
     }
 
     private void drawLanguageOnSpacebar(final Key key, final Canvas canvas, final Paint paint) {
@@ -1000,9 +988,74 @@ public final class MainKeyboardView extends KeyboardView implements DrawingProxy
                 }
             }
         }
-        canvas.drawText(textToDraw, width / 2f, baseline - descent, paint);
+        final boolean swipeActive = customText.isEmpty() && !DebugFlags.DEBUG_ENABLED
+                && mLanguageSwipeProgress != 0f && mLanguageSwipePrevious != null && mLanguageSwipeNext != null;
+        if (!swipeActive) {
+            canvas.drawText(textToDraw, width / 2f, baseline - descent, paint);
+        } else {
+            final float progress = mLanguageSwipeProgress;
+            final float sign = Math.signum(progress);
+            final float offsetLimit = width * 0.5f;
+            final float x = width / 2f + Math.max(-offsetLimit, Math.min(offsetLimit,
+                    (progress * 0.75f + 0.2f * sign) * width / 2f));
+            final float adjacentX = x - offsetLimit * sign;
+            final String adjacent = sign < 0f ? mLanguageSwipePrevious : mLanguageSwipeNext;
+            final int save = canvas.save();
+            canvas.clipRect(0, 0, width, height);
+            canvas.drawText(textToDraw, x, baseline - descent, paint);
+            final int alpha = paint.getAlpha();
+            paint.setAlpha((int) (alpha * Math.min(1f, Math.abs(progress) / 0.35f)));
+            canvas.drawText(adjacent, adjacentX, baseline - descent, paint);
+            paint.setAlpha(alpha);
+            canvas.restoreToCount(save);
+        }
         paint.clearShadowLayer();
         paint.setTextScaleX(1.0f);
+    }
+
+    /** Droneboard: shows the previous/next language sliding in while the spacebar is swiped to switch languages. */
+    public void updateLanguageSwipeProgress(final float progress) {
+        final float clamped = Math.max(-1f, Math.min(1f, progress));
+        if (clamped == 0f) {
+            if (mLanguageSwipeProgress != 0f) {
+                mLanguageSwipeProgress = 0f;
+                if (mSpaceKey != null) invalidateKey(mSpaceKey);
+            }
+            return;
+        }
+        if (mLanguageOnSpacebarFormatType == LanguageOnSpacebarUtils.FORMAT_TYPE_NONE) return;
+        ensureSurroundingLanguages();
+        if (mLanguageSwipePrevious == null || mLanguageSwipeNext == null
+                || mLanguageSwipeProgress == clamped) return;
+        mLanguageSwipeProgress = clamped;
+        invalidateKey(mSpaceKey);
+    }
+
+    private void ensureSurroundingLanguages() {
+        final Keyboard keyboard = getKeyboard();
+        if (keyboard == null) return;
+        final RichInputMethodSubtype current = keyboard.mId.getSubtype();
+        if (mLanguageSwipeSubtype == current && mLanguageSwipePrevious != null) return;
+        mLanguageSwipeSubtype = current;
+        mLanguageSwipePrevious = null;
+        mLanguageSwipeNext = null;
+        final List<InputMethodSubtype> subtypes = SubtypeSettings.INSTANCE.getEnabledSubtypes(true);
+        if (subtypes.size() < 2) return;
+        final int index = subtypes.indexOf(current.getRawSubtype());
+        if (index < 0) return;
+        final RichInputMethodSubtype previous = RichInputMethodSubtype.Companion.get(
+                subtypes.get((index - 1 + subtypes.size()) % subtypes.size()));
+        final RichInputMethodSubtype next = RichInputMethodSubtype.Companion.get(
+                subtypes.get((index + 1) % subtypes.size()));
+        if (previous == null) return;
+        mLanguageSwipePrevious = languageLabel(previous);
+        mLanguageSwipeNext = languageLabel(next);
+    }
+
+    private static String languageLabel(final RichInputMethodSubtype subtype) {
+        if (subtype == null) return "";
+        final String label = subtype.getMiddleDisplayName();
+        return label == null || label.isEmpty() ? subtype.getLocale().getLanguage().toUpperCase() : label;
     }
 
     @Override

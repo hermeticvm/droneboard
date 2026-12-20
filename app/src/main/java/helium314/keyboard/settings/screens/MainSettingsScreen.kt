@@ -18,9 +18,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -82,80 +83,66 @@ fun MainSettingsScreen(
         title = stringResource(R.string.ime_settings),
         settings = emptyList(),
     ) {
-        val enabledSubtypes = SubtypeSettings.getEnabledSubtypes(true)
+        val enabledSubtypes = remember { SubtypeSettings.getEnabledSubtypes(true) }
+        val languageDescription = remember(enabledSubtypes) { enabledSubtypes.joinToString(", ") { it.displayName() } }
         Scaffold(contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)) { innerPadding ->
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(innerPadding),
-                contentPadding = PaddingValues(bottom = 16.dp)
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(innerPadding)
+                    .padding(bottom = 16.dp)
             ) {
-                item { BrandHeader() }
-                item { SupportAskStrip(SupportCheckout.REF_SETTINGS_HOME) }
-                item {
-                    Preference(
-                        name = stringResource(R.string.language_and_layouts_title),
-                        description = enabledSubtypes.joinToString(", ") { it.displayName() },
-                        onClick = onClickLanguage,
-                        icon = R.drawable.ic_settings_languages
-                    ) { NextScreenIcon() }
-                }
-                item {
-                    Preference(
-                        name = stringResource(R.string.settings_screen_preferences),
-                        onClick = onClickPreferences,
-                        icon = R.drawable.ic_settings_preferences
-                    ) { NextScreenIcon() }
-                }
-                item {
-                    Preference(
-                        name = stringResource(R.string.settings_screen_theme_and_layout),
-                        onClick = onClickAppearance,
-                        icon = R.drawable.ic_settings_appearance
-                    ) { NextScreenIcon() }
-                }
-                item {
-                    Preference(
-                        name = stringResource(R.string.settings_screen_correction_and_dictionaries),
-                        onClick = onClickTextCorrection,
-                        icon = R.drawable.ic_settings_correction
-                    ) { NextScreenIcon() }
-                }
-                item {
-                    Preference(
-                        name = stringResource(R.string.settings_screen_glide_typing),
-                        onClick = onClickGestureTyping,
-                        icon = R.drawable.ic_settings_gesture
-                    ) { NextScreenIcon() }
-                }
-                item {
-                    Preference(
-                        name = stringResource(R.string.settings_screen_voice_dictation),
-                        description = osttShortSummary(osttStatus),
-                        onClick = onClickVoiceDictation,
-                        icon = R.drawable.sym_keyboard_voice_rounded
-                    ) { NextScreenIcon() }
-                }
-                item {
-                    Preference(
-                        name = stringResource(R.string.settings_screen_clipboard),
-                        description = stringResource(R.string.clipboard_screen_summary),
-                        onClick = onClickClipboard,
-                        icon = R.drawable.sym_keyboard_clipboard_rounded
-                    ) { NextScreenIcon() }
-                }
-                item {
-                    Preference(
-                        name = stringResource(R.string.settings_screen_backup_and_advanced),
-                        onClick = onClickAdvanced,
-                        icon = R.drawable.ic_settings_advanced
-                    ) { NextScreenIcon() }
-                }
-                item {
-                    Preference(
-                        name = stringResource(R.string.settings_screen_about_and_support),
-                        onClick = onClickAbout,
-                        icon = R.drawable.ic_settings_about
-                    ) { NextScreenIcon() }
-                }
+                BrandHeader()
+                SupportAskStrip(SupportCheckout.REF_SETTINGS_HOME)
+                Preference(
+                    name = stringResource(R.string.language_and_layouts_title),
+                    description = languageDescription,
+                    onClick = onClickLanguage,
+                    icon = R.drawable.ic_settings_languages
+                ) { NextScreenIcon() }
+                Preference(
+                    name = stringResource(R.string.settings_screen_preferences),
+                    onClick = onClickPreferences,
+                    icon = R.drawable.ic_settings_preferences
+                ) { NextScreenIcon() }
+                Preference(
+                    name = stringResource(R.string.settings_screen_theme_and_layout),
+                    onClick = onClickAppearance,
+                    icon = R.drawable.ic_settings_appearance
+                ) { NextScreenIcon() }
+                Preference(
+                    name = stringResource(R.string.settings_screen_correction_and_dictionaries),
+                    onClick = onClickTextCorrection,
+                    icon = R.drawable.ic_settings_correction
+                ) { NextScreenIcon() }
+                Preference(
+                    name = stringResource(R.string.settings_screen_glide_typing),
+                    onClick = onClickGestureTyping,
+                    icon = R.drawable.ic_settings_gesture
+                ) { NextScreenIcon() }
+                Preference(
+                    name = stringResource(R.string.settings_screen_voice_dictation),
+                    description = osttShortSummary(osttStatus),
+                    onClick = onClickVoiceDictation,
+                    icon = R.drawable.sym_keyboard_voice_rounded
+                ) { NextScreenIcon() }
+                Preference(
+                    name = stringResource(R.string.settings_screen_clipboard),
+                    description = stringResource(R.string.clipboard_screen_summary),
+                    onClick = onClickClipboard,
+                    icon = R.drawable.sym_keyboard_clipboard_rounded
+                ) { NextScreenIcon() }
+                Preference(
+                    name = stringResource(R.string.settings_screen_backup_and_advanced),
+                    onClick = onClickAdvanced,
+                    icon = R.drawable.ic_settings_advanced
+                ) { NextScreenIcon() }
+                Preference(
+                    name = stringResource(R.string.settings_screen_about_and_support),
+                    onClick = onClickAbout,
+                    icon = R.drawable.ic_settings_about
+                ) { NextScreenIcon() }
             }
         }
     }
@@ -185,16 +172,15 @@ private fun BrandHeader() {
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 10.dp)
+            .background(Brush.linearGradient(listOf(slate, slateDark)), RoundedCornerShape(32.dp))
             .clip(RoundedCornerShape(32.dp))
-            .background(Brush.linearGradient(listOf(slate, slateDark)))
     ) {
         Box(
             Modifier
                 .align(Alignment.TopEnd)
                 .offset(x = 28.dp, y = (-28).dp)
                 .size(140.dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.06f))
+                .background(Color.White.copy(alpha = 0.06f), CircleShape)
         )
         Row(
             Modifier
@@ -205,8 +191,7 @@ private fun BrandHeader() {
             Box(
                 Modifier
                     .size(64.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Color.White.copy(alpha = 0.10f)),
+                    .background(Color.White.copy(alpha = 0.10f), RoundedCornerShape(20.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Image(
@@ -226,8 +211,7 @@ private fun BrandHeader() {
                     Modifier
                         .padding(top = 4.dp)
                         .size(width = 44.dp, height = 4.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(red)
+                        .background(red, RoundedCornerShape(2.dp))
                 )
                 Surface(
                     color = Color.White.copy(alpha = 0.12f),

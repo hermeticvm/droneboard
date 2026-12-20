@@ -17,8 +17,10 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -75,13 +77,22 @@ fun SearchSettingsScreen(
                 Scaffold(
                     contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
                 ) { innerPadding ->
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize().padding(innerPadding),
-                        contentPadding = PaddingValues(bottom = 16.dp)
+                    Column(
+                        Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(innerPadding)
+                            .padding(bottom = 16.dp)
                     ) {
-                        items(settings) {
-                            if (it is Int) PreferenceCategory(stringResource(it))
-                            else if (it != null) SettingsActivity.settingsContainer[it]?.Preference()
+                        settings.forEach {
+                            if (it is Int) {
+                                PreferenceCategory(stringResource(it))
+                            } else {
+                                AnimatedVisibility(visible = it != null) {
+                                    if (it != null)
+                                        SettingsActivity.settingsContainer[it]?.Preference()
+                                }
+                            }
                         }
                     }
                 }
@@ -191,7 +202,7 @@ fun <T: Any?> SearchScreen(
                         content()
                     }
                 } else {
-                    val items = filteredItems(searchText.text)
+                    val items = remember(searchText.text) { filteredItems(searchText.text) }
                     Scaffold(
                         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
                     ) { innerPadding ->
@@ -212,8 +223,11 @@ fun <T: Any?> SearchScreen(
                             }
                         } else {
                             LazyColumn(contentPadding = innerPadding) {
-                                items(items) {
-                                    itemContent(it)
+                                itemsIndexed(
+                                    items,
+                                    key = { index, item -> if (item is Setting) item.key else index }
+                                ) { _, item ->
+                                    itemContent(item)
                                 }
                             }
                         }

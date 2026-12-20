@@ -32,7 +32,7 @@ object SubtypeLocaleUtils {
     // Exceptional locale whose name should be displayed in Locale.ROOT.
     private val exceptionalLocaleDisplayedInRootLocale = HashMap<String, String>()
 
-    private val resourceSubtypeDisplayNameCache = HashMap<Int, String>()
+    private val resourceSubtypeDisplayNameCache = HashMap<InputMethodSubtype, String>()
 
     // Note that this initialization method can be called multiple times.
     @JvmStatic
@@ -129,7 +129,7 @@ object SubtypeLocaleUtils {
      *  [displayLocale] defaults to system locale
      */
     fun InputMethodSubtype.displayName(displayLocale: Locale? = null): String {
-        if (displayLocale == null) resourceSubtypeDisplayNameCache[hashCode()]?.let { return it }
+        if (displayLocale == null) resourceSubtypeDisplayNameCache[this]?.let { return it }
 
         val layoutName = mainLayoutName()
         if (layoutName != null && LayoutUtilsCustom.isCustomLayout(layoutName)) {
@@ -159,8 +159,8 @@ object SubtypeLocaleUtils {
             else runInLocale(resources, displayLocale) { resources.getString(nameResId, replacementString) }
         }.getOrNull() ?: locale().localizedDisplayName(resources, displayLocale)
         val displayName = StringUtils.capitalizeFirstCodePoint(name, actualDisplayLocale)
-        if (displayLocale == null && !containsExtraValueKey(ExtraValue.IS_ADDITIONAL_SUBTYPE))
-            resourceSubtypeDisplayNameCache[hashCode()] = displayName
+        if (displayLocale == null)
+            resourceSubtypeDisplayNameCache[this] = displayName
         return displayName
     }
 

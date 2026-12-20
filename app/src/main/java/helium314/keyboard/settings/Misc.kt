@@ -77,12 +77,14 @@ fun ActionRow(
 @Composable
 fun IconOrImage(@DrawableRes resId: Int, name: String?, sizeDp: Int) {
     val ctx = LocalContext.current
-    val drawable = ContextCompat.getDrawable(ctx, resId)
-    if (drawable is VectorDrawable)
+    val resources = LocalResources.current
+    val isVector = remember(resId) { ContextCompat.getDrawable(ctx, resId) is VectorDrawable }
+    if (isVector)
         Icon(painterResource(resId), name, Modifier.size(sizeDp.dp))
     else {
-        val px = sizeDp.dpToPx(LocalResources.current)
-        Image(drawable!!.toBitmap(px, px).asImageBitmap(), name)
+        val px = sizeDp.dpToPx(resources)
+        val bitmap = remember(resId, px) { ContextCompat.getDrawable(ctx, resId)!!.toBitmap(px, px).asImageBitmap() }
+        Image(bitmap, name)
     }
 }
 
@@ -99,12 +101,16 @@ fun KeyboardIconsSet.GetIconOrEmpty(name: String?) {
 @Composable
 fun painterResourceCompat(@DrawableRes resId: Int, sizeDp: Int = 40): Painter {
     val ctx = LocalContext.current
-    val drawable = ContextCompat.getDrawable(ctx, resId)
-    return if (drawable is VectorDrawable || drawable is BitmapDrawable)
+    val resources = LocalResources.current
+    val isStandard = remember(resId) {
+        val d = ContextCompat.getDrawable(ctx, resId)
+        d is VectorDrawable || d is BitmapDrawable
+    }
+    return if (isStandard)
         painterResource(resId)
     else {
-        val px = sizeDp.dpToPx(LocalResources.current)
-        BitmapPainter(drawable!!.toBitmap(px, px).asImageBitmap())
+        val px = sizeDp.dpToPx(resources)
+        remember(resId, px) { BitmapPainter(ContextCompat.getDrawable(ctx, resId)!!.toBitmap(px, px).asImageBitmap()) }
     }
 }
 

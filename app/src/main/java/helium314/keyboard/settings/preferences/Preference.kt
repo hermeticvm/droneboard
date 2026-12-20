@@ -80,9 +80,8 @@ fun Preference(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 3.dp)
-            .clip(PreferenceShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow, PreferenceShape)
+            .then(if (onClick != null) Modifier.clip(PreferenceShape).clickable { onClick() } else Modifier)
             .heightIn(min = 68.dp)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),

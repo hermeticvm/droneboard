@@ -31,6 +31,10 @@ final class EmojiPalettesAdapter extends RecyclerView.Adapter<EmojiPalettesAdapt
         mEmojiViewCallback = emojiViewCallback;
     }
 
+    EmojiCategory.Category getCategory() {
+        return mCategory;
+    }
+
     @NonNull
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
@@ -48,13 +52,17 @@ final class EmojiPalettesAdapter extends RecyclerView.Adapter<EmojiPalettesAdapt
         }
 
         final Keyboard keyboard = mEmojiCategory.getKeyboardFromAdapterPosition(mCategory, position);
-        holder.getKeyboardView().setKeyboard(keyboard);
+        final EmojiPageKeyboardView keyboardView = holder.getKeyboardView();
+        if (mCategory == EmojiCategory.Category.RECENTS && keyboardView.getKeyboard() == keyboard) {
+            keyboardView.invalidateAllKeys();
+            keyboardView.requestLayout();
+        }
+        keyboardView.setKeyboard(keyboard);
     }
 
     @Override
     public void onViewDetachedFromWindow(@NonNull ViewHolder holder) {
-        holder.getKeyboardView().releaseCurrentKey(false);
-        holder.getKeyboardView().deallocateMemory();
+        holder.getKeyboardView().cancelPendingInput();
     }
 
     @Override

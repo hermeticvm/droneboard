@@ -181,6 +181,28 @@ final class DynamicGridKeyboard extends Keyboard {
         addKey(usedKey, false);
     }
 
+
+    public void setKeysLast(final Iterable<Key> keys) {
+        synchronized (mLock) {
+            mGridKeys.clear();
+            mPendingKeys.clear();
+            mCachedGridKeys = null;
+            for (final Key usedKey : keys) {
+                if (usedKey == null) continue;
+                boolean dropHintLabel = mIsRecents && EMOJI_HINT_LABEL.equals(usedKey.getHintLabel());
+                GridKey key = new GridKey(usedKey,
+                        mIsRecents ? REMOVE_RECENT_POPUP_KEYS : usedKey.getPopupKeys(),
+                        dropHintLabel ? null : usedKey.getHintLabel(),
+                        mIsRecents ? Key.BACKGROUND_TYPE_EMPTY : usedKey.getBackgroundType());
+                while (mGridKeys.remove(key)) {
+                    // Remove duplicate keys.
+                }
+                mGridKeys.addLast(key);
+                if (mGridKeys.size() >= mMaxKeyCount) break;
+            }
+            updateCoordinates();
+        }
+    }
     public void removeAllKeys() {
         synchronized (mLock) {
             mGridKeys.clear();
@@ -269,17 +291,44 @@ final class DynamicGridKeyboard extends Keyboard {
         return new Key(getTemplateKey(Constants.RECENTS_TEMPLATE_KEY_CODE_0), null, null, Key.BACKGROUND_TYPE_EMPTY, 0, outputText);
     }
 
-    public void loadRecentKeys(Collection<DynamicGridKeyboard> keyboards) {
+    public boolean loadRecentKeys(Collection<DynamicGridKeyboard> keyboards) {
         List<String> emojis = RecentEmojis.get();
-        for (String emoji : emojis) {
-            Key key;
-            if (StringUtils.codePointCount(emoji) == 1) {
-                int code = Character.codePointAt(emoji, 0);
-                key = getKeyByCode(keyboards, code);
-            } else {
-                key = getKeyByOutputText(keyboards, emoji);
+        synchronized (mLock) {
+            if (mPendingKeys.isEmpty() && mGridKeys.size() == emojis.size()) {
+                int i = 0;
+                boolean unchanged = true;
+                for (GridKey gridKey : mGridKeys) {
+                    String emoji = emojis.get(i++);
+                    String keyText = gridKey.getOutputText() != null ? gridKey.getOutputText() : gridKey.getLabel();
+                    if (!TextUtils.equals(emoji, keyText)) {
+                        unchanged = false;
+                        break;
+                    }
+                }
+                if (unchanged) return false;
             }
-            addKeyLast(key);
+            mGridKeys.clear();
+            mPendingKeys.clear();
+            mCachedGridKeys = null;
+            for (String emoji : emojis) {
+                Key key;
+                if (StringUtils.codePointCount(emoji) == 1) {
+                    int code = Character.codePointAt(emoji, 0);
+                    key = getKeyByCode(keyboards, code);
+                } else {
+                    key = getKeyByOutputText(keyboards, emoji);
+                }
+                if (key == null) continue;
+                GridKey gridKey = new GridKey(key,
+                        mIsRecents ? REMOVE_RECENT_POPUP_KEYS : key.getPopupKeys(),
+                        null,
+                        Key.BACKGROUND_TYPE_EMPTY);
+                if (!mGridKeys.contains(gridKey) && mGridKeys.size() < mMaxKeyCount) {
+                    mGridKeys.addLast(gridKey);
+                }
+            }
+            updateCoordinates();
+            return true;
         }
     }
 
@@ -325,8 +374,20 @@ final class DynamicGridKeyboard extends Keyboard {
     @NonNull
     @Override
     public List<Key> getNearestKeys(final int x, final int y) {
-        // TODO: Calculate the nearest key index in mGridKeys from x and y.
-        return getSortedKeys();
+        final List<Key> keys = getSortedKeys();
+        if (keys.isEmpty() || mEmptyColumnIndices.isEmpty() == false) {
+            return keys;
+        }
+        final int col = x / mHorizontalStep;
+        final int row = y / mVerticalStep;
+        if (col < 0 || col >= mColumnsNum || row < 0) {
+            return Collections.emptyList();
+        }
+        final int index = row * mColumnsNum + col;
+        if (index < 0 || index >= keys.size()) {
+            return Collections.emptyList();
+        }
+        return Collections.singletonList(keys.get(index));
     }
 
     static final class GridKey extends Key {

@@ -170,9 +170,12 @@ public final class EmojiPageKeyboardView extends KeyboardView implements
      */
     @Override
     public void setKeyboard(@NonNull final Keyboard keyboard) {
+        final boolean sameKeyboard = getKeyboard() == keyboard;
         super.setKeyboard(keyboard);
         mKeyDetector.setKeyboard(keyboard, 0 /* correctionX */, 0 /* correctionY */);
-        mPopupKeysKeyboardCache.clear();
+        if (!sameKeyboard) {
+            mPopupKeysKeyboardCache.clear();
+        }
         if (AccessibilityUtils.Companion.getInstance().isAccessibilityEnabled()) {
             if (mAccessibilityDelegate == null) {
                 mAccessibilityDelegate = new KeyboardAccessibilityDelegate<>(this, mKeyDetector);

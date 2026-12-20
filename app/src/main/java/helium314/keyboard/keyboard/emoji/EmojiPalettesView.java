@@ -83,7 +83,17 @@ public final class EmojiPalettesView extends FrameLayout
     private final class PagerAdapter extends RecyclerView.Adapter<PagerViewHolder> {
         private boolean mInitialized;
         private final Map<Integer, RecyclerView> mViews = new HashMap<>(mEmojiCategory.getShownCategories().size());
+        private final RecyclerView.RecycledViewPool mPageViewPool = new RecyclerView.RecycledViewPool();
         private int mFooterClearance;
+
+        {
+            mPageViewPool.setMaxRecycledViews(0, 20);
+        }
+
+        private void clearPageAdapters() {
+            for (var recyclerView : mViews.values()) recyclerView.setAdapter(null);
+            mPageViewPool.clear();
+        }
 
         private void setFooterClearance(int height) {
             if (height == mFooterClearance) return;
@@ -124,14 +134,16 @@ public final class EmojiPalettesView extends FrameLayout
             var emojiRecyclerView = getRecyclerView(view);
             emojiRecyclerView.setHasFixedSize(true);
             emojiRecyclerView.setItemAnimator(null);
+            emojiRecyclerView.setRecycledViewPool(mPageViewPool);
+            emojiRecyclerView.setItemViewCacheSize(6);
 
             emojiRecyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
                 @Override
                 public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
-                    super.onScrollStateChanged(recyclerView, newState);
-                    // Ignore this message. Only want the actual page selected.
+                    if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                        mEmojiCategory.saveLastShownCategoryPage();
+                    }
                 }
-
                 @Override
                 public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
                     updateState(recyclerView, viewHolder.mCategoryId);
@@ -147,11 +159,17 @@ public final class EmojiPalettesView extends FrameLayout
             var recyclerView = getRecyclerView(holder.itemView);
             mViews.put(position, recyclerView);
             applyFooterClearance(recyclerView);
-            recyclerView.setAdapter(new EmojiPalettesAdapter(
-                mEmojiCategory,
-                EmojiCategory.Category.getEntries().get((int) holder.mCategoryId),
-                EmojiPalettesView.this
-            ));
+            var category = EmojiCategory.Category.getEntries().get((int) holder.mCategoryId);
+            if (!(recyclerView.getAdapter() instanceof EmojiPalettesAdapter existing)
+                    || existing.getCategory() != category) {
+                recyclerView.setAdapter(new EmojiPalettesAdapter(
+                    mEmojiCategory,
+                    category,
+                    EmojiPalettesView.this
+                ));
+            } else if (category == EmojiCategory.Category.RECENTS) {
+                existing.notifyDataSetChanged();
+            }
 
             if (! mInitialized) {
                 recyclerView.scrollToPosition(mEmojiCategory.getCurrentCategoryPageId());
@@ -175,9 +193,13 @@ public final class EmojiPalettesView extends FrameLayout
             }
         }
 
-        @Override
         public long getItemId(int position) {
             return mEmojiCategory.getShownCategories().get(position).getCategory().ordinal();
+        }
+
+        @Override
+        public int getItemViewType(int position) {
+            return position;
         }
 
         private static RecyclerView getRecyclerView(View view) {
@@ -318,7 +340,7 @@ public final class EmojiPalettesView extends FrameLayout
         for (EmojiCategory.CategoryProperties properties : mEmojiCategory.getShownCategories()) {
             addTab(tabRow, properties.getCategory());
         }
-
+        mPager.setOffscreenPageLimit(1);
         mPager.setAdapter(new PagerAdapter(mPager));
         setCurrentCategory(mEmojiCategory.getCurrentCategory(), true);
         mEmojiCategoryPageIndicatorView.setColors(mColors.get(ColorType.EMOJI_CATEGORY_SELECTED), mColors.get(ColorType.STRIP_BACKGROUND));
@@ -374,9 +396,12 @@ public final class EmojiPalettesView extends FrameLayout
     }
 
     @Override
-    public void onRemoveRecentsKey(Key key)
-    {
+    public void onRemoveRecentsKey(Key key) {
         getRecentsKeyboard().removeRecentsKey(key);
+        var recentRecyclerView = ((PagerAdapter) mPager.getAdapter()).mViews.get(mEmojiCategory.getRecentTabId());
+        if (recentRecyclerView != null && recentRecyclerView.getAdapter() != null) {
+            recentRecyclerView.getAdapter().notifyDataSetChanged();
+        }
     }
 
     private void clearRecentKeys() {
@@ -411,7 +436,12 @@ public final class EmojiPalettesView extends FrameLayout
         initialize();
 
         setupBottomRowKeyboard(editorInfo, keyboardActionListener);
-        mEmojiCategory.reloadRecents(); // in case recents changed from outside emoji keyboards
+        if (mEmojiCategory.reloadRecents()) { // in case recents changed from outside emoji keyboards
+            var recentRecyclerView = ((PagerAdapter) mPager.getAdapter()).mViews.get(mEmojiCategory.getRecentTabId());
+            if (recentRecyclerView != null && recentRecyclerView.getAdapter() != null) {
+                recentRecyclerView.getAdapter().notifyDataSetChanged();
+            }
+        }
         setupSidePadding();
         initDictionaryFacilitator();
     }
@@ -466,6 +496,7 @@ public final class EmojiPalettesView extends FrameLayout
 
     public void stopEmojiPalettes() {
         if (!initialized) return;
+        mEmojiCategory.saveLastShownCategoryPage();
         getRecentsKeyboard().flushPendingRecentKeys();
     }
 
@@ -509,6 +540,9 @@ public final class EmojiPalettesView extends FrameLayout
                 if (!initial) currentTab.requestRectangleOnScreen(
                         new Rect(0, 0, currentTab.getWidth(), currentTab.getHeight()), false);
             }
+            if (!initial) {
+                mEmojiCategory.saveLastShownCategoryPage();
+            }
         }
     }
 
@@ -523,6 +557,7 @@ public final class EmojiPalettesView extends FrameLayout
         }
 
         mEmojiCategory.clearKeyboardCache();
+        ((PagerAdapter) mPager.getAdapter()).clearPageAdapters();
         mPager.getAdapter().notifyDataSetChanged();
         closeDictionaryFacilitator();
     }

@@ -16,6 +16,9 @@ import helium314.keyboard.latin.R
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.Log
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.launch
 import helium314.keyboard.latin.utils.ResourceUtils
 import helium314.keyboard.latin.utils.prefs
 import java.util.concurrent.ConcurrentHashMap
@@ -56,18 +59,18 @@ internal class EmojiCategory(private val context: Context, private val layoutSet
     private val categoryKeyboardMap = ConcurrentHashMap<Long, DynamicGridKeyboard>()
 
     var currentCategory: Category = defaultCategory
-        set(value) {
-            field = value
-            prefs.edit { putInt(Settings.PREF_LAST_SHOWN_EMOJI_CATEGORY_ID, value.ordinal) }
-        }
 
     var currentCategoryPageId = 0
-        set(value) {
-            if (field == value) return
-            field = value
-            prefs.edit { putInt(Settings.PREF_LAST_SHOWN_EMOJI_CATEGORY_PAGE_ID, value) }
-        }
 
+    fun saveLastShownCategoryPage() {
+        val savedCategory = prefs.getInt(Settings.PREF_LAST_SHOWN_EMOJI_CATEGORY_ID, defaultCategory.ordinal)
+        val savedPage = prefs.getInt(Settings.PREF_LAST_SHOWN_EMOJI_CATEGORY_PAGE_ID, Defaults.PREF_LAST_SHOWN_EMOJI_CATEGORY_PAGE_ID)
+        if (savedCategory == currentCategory.ordinal && savedPage == currentCategoryPageId) return
+        prefs.edit {
+            putInt(Settings.PREF_LAST_SHOWN_EMOJI_CATEGORY_ID, currentCategory.ordinal)
+            putInt(Settings.PREF_LAST_SHOWN_EMOJI_CATEGORY_PAGE_ID, currentCategoryPageId)
+        }
+    }
     fun initialize() {
         val recentsKbd = getKeyboard(Category.RECENTS, 0)
         currentCategory = Category.entries[prefs.getInt(Settings.PREF_LAST_SHOWN_EMOJI_CATEGORY_ID, defaultCategory.ordinal)]
@@ -82,10 +85,20 @@ internal class EmojiCategory(private val context: Context, private val layoutSet
         if (currentCategoryPageId >= computeCategoryPageCount(currentCategory)) {
             currentCategoryPageId = 0
         }
+        GlobalScope.launch(Dispatchers.Default) {
+            for (props in shownCategories) {
+                if (props.category != Category.RECENTS) {
+                    runCatching { getKeyboard(props.category, 0) }
+                }
+            }
+        }
     }
+
+    private var cachedMaxKeyCountPerPage = -1
 
     fun clearKeyboardCache() {
         categoryKeyboardMap.clear()
+        cachedMaxKeyCountPerPage = -1
         for (props in shownCategories) props.mPageCount = -1 // reset page count in case size (number of keys per row) changed
     }
 
@@ -125,7 +138,8 @@ internal class EmojiCategory(private val context: Context, private val layoutSet
         return getKeyboard(category, 0)
     }
 
-    fun reloadRecents() = categoryKeyboardMap[getCategoryKeyboardMapKey(Category.RECENTS, 0)]?.loadRecentKeys(categoryKeyboardMap.values)
+    fun reloadRecents(): Boolean = categoryKeyboardMap[getCategoryKeyboardMapKey(Category.RECENTS, 0)]
+        ?.loadRecentKeys(categoryKeyboardMap.values) == true
 
     fun getKeyboard(category: Category, id: Int): DynamicGridKeyboard {
         synchronized(categoryKeyboardMap) {
@@ -151,12 +165,7 @@ internal class EmojiCategory(private val context: Context, private val layoutSet
                 val tempKeyboard = DynamicGridKeyboard.ofKeyCount(prefs,
                     layoutSet.getKeyboard(KeyboardElement.EMOJI_RECENTS),
                     keyCountPerPage, category == Category.RECENTS, currentWidth)
-                for (emojiKey in sortedKeysPages[pageId]) {
-                    if (emojiKey == null) {
-                        break
-                    }
-                    tempKeyboard.addKeyLast(emojiKey)
-                }
+                tempKeyboard.setKeysLast(sortedKeysPages[pageId].asIterable())
                 categoryKeyboardMap[getCategoryKeyboardMapKey(category, pageId)] = tempKeyboard
             }
             return categoryKeyboardMap[categoryKeyboardMapKey]!!
@@ -164,11 +173,14 @@ internal class EmojiCategory(private val context: Context, private val layoutSet
     }
 
     private fun computeMaxKeyCountPerPage(): Int {
+        if (cachedMaxKeyCountPerPage > 0) return cachedMaxKeyCountPerPage
         val tempKeyboard = DynamicGridKeyboard.ofKeyCount(prefs,
             layoutSet.getKeyboard(KeyboardElement.EMOJI_RECENTS),
             0, true, ResourceUtils.getKeyboardWidth(context, Settings.getValues())
         )
-        return MAX_LINE_COUNT_PER_PAGE * tempKeyboard.occupiedColumnCount
+        return (MAX_LINE_COUNT_PER_PAGE * tempKeyboard.occupiedColumnCount).also {
+            cachedMaxKeyCountPerPage = it
+        }
     }
 
     enum class Category(val element: KeyboardElement, val iconAttr: Int) {

@@ -199,6 +199,7 @@ public class KeyboardView extends View {
             setBackgroundColor(Color.TRANSPARENT);
         }
 
+        final boolean sameKeyboard = mKeyboard == keyboard;
         mKeyboard = keyboard;
         mKeyScaleForText = (float) Math.sqrt(1 / Settings.getValues().mKeyboardHeightScale);
         int scale = Math.min(2 * keyboard.mMostCommonKeyWidth, keyboard.mMostCommonKeyHeight - keyboard.mVerticalGap);
@@ -210,8 +211,10 @@ public class KeyboardView extends View {
         // is drawn; forgetting them left the key baked as pressed in the static layer.
         mPressedKeys.removeIf(key -> !key.isPressed() || !keyboard.hasKey(key));
         mOverriddenKeys.clear();
-        invalidateAllKeys();
-        requestLayout();
+        if (!sameKeyboard || mInvalidateAllKeys || mStaticNodeDirty) {
+            invalidateAllKeys();
+            requestLayout();
+        }
         mFontSizeMultiplier = mKeyboard.mId.getElement().isEmojiLayout()
                 // In the case of EmojiKeyFit, the size of emojis is taken care of by the size of the keys
                 ? (Settings.getValues().mEmojiKeyFit ? 1 : Settings.getValues().mFontSizeMultiplierEmoji)
@@ -555,7 +558,7 @@ public class KeyboardView extends View {
             }
 
             if (key.isEnabled()) {
-                if (StringUtilsKt.isEmoji(label))
+                if (!(this instanceof EmojiPageKeyboardView) && StringUtilsKt.isEmoji(label))
                     paint.setColor(key.selectTextColor(params) | 0xFF000000); // ignore alpha for emojis (though actually color isn't applied anyway and we could just set white)
                 else if (key.hasActionKeyBackground())
                     paint.setColor(mColors.get(ColorType.ACTION_KEY_ICON));
@@ -782,7 +785,9 @@ public class KeyboardView extends View {
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
-        freeOffscreenBuffer();
+        if (!(this instanceof EmojiPageKeyboardView)) {
+            freeOffscreenBuffer();
+        }
     }
 
     public void deallocateMemory() {

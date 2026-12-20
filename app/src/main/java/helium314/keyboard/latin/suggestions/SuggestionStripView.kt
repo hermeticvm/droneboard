@@ -567,6 +567,9 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     // overrides: necessarily public, but not used from outside
 
     override fun onSharedPreferenceChanged(prefs: SharedPreferences, key: String?) {
+        if (key == Settings.PREF_LAST_SHOWN_EMOJI_CATEGORY_ID
+            || key == Settings.PREF_LAST_SHOWN_EMOJI_CATEGORY_PAGE_ID
+            || key == Settings.PREF_RECENT_EMOJIS) return
         setToolbarButtonsActivatedStateOnPrefChange(pinnedKeys, key)
         setToolbarButtonsActivatedStateOnPrefChange(toolbar, key)
         if (key == Settings.PREF_ALWAYS_INCOGNITO_MODE)

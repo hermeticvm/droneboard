@@ -228,9 +228,8 @@ internal class EmojiSearchPanel(
         val shown = emojis.map(::getEmojiDefaultVersion)
             .filterNot(SupportedEmojis::isUnsupported).distinct().take(40)
         if (shown.isNotEmpty() || grid.sortedKeys.isNotEmpty()) {
-            grid.removeAllKeys()
-            shown.forEach { emoji ->
-                val key = keyCache.getOrPut(emoji) {
+            val keys = shown.map { emoji ->
+                keyCache.getOrPut(emoji) {
                     val popupSpec = getEmojiPopupSpec(emoji)
                     val params = Key.KeyParams(emoji, emoji.getCode(), if (popupSpec != null) EMOJI_HINT_LABEL else null, popupSpec,
                         Key.LABEL_FLAGS_FONT_NORMAL, keyParams)
@@ -238,8 +237,10 @@ internal class EmojiSearchPanel(
                     params.mAbsoluteHeight = keyHeight
                     params.createKey()
                 }
-                grid.addKeyLast(key)
             }
+            grid.setKeysLast(keys)
+            gridView.invalidateAllKeys()
+            gridView.requestLayout()
             gridView.setKeyboard(grid)
             scrollView.scrollTo(0, 0)
         }
